@@ -3,7 +3,9 @@
 ;
 ;  Pouzitie v projektovom .iss (ZA sekciami [Setup] a [Languages]):
 ;      #include TemplateDir + "\include\MinutkaPocty.iss"
-;  V [Setup] projektu: DisableWelcomePage=yes, WizardStyle=modern,
+;  Pridava aj 2. stranu s licenciou (content/license.txt) a obrazok na pozadi
+;  (assets/background*.png); vypnut: #define MinutkaNoLicense / MinutkaNoBackground.
+;  V [Setup] projektu: DisableWelcomePage=yes, WizardStyle=modern dynamic,
 ;  odporucane WizardSizePercent=150 (aby sa vsetko zmestilo bez zmensenia).
 ;
 ;  Strana je zamknuta MinutkaSeconds sekund (predvolene 60) bez viditelneho
@@ -20,6 +22,17 @@
 
 #ifndef MinutkaSeconds
   #define MinutkaSeconds 60
+#endif
+
+[Setup]
+#ifndef MinutkaNoLicense
+; druha strana: spolocne licencne podmienky (content/license.txt)
+LicenseFile={#TemplateDir}\content\license.txt
+#endif
+#ifndef MinutkaNoBackground
+; vybledly obrazok na pozadi vsetkych stran (svetly / tmavy rezim - WizardStyle=modern dynamic)
+WizardBackImageFile={#TemplateDir}\assets\background.png
+WizardBackImageFileDynamicDark={#TemplateDir}\assets\background-dark.png
 #endif
 
 [Files]
@@ -125,7 +138,11 @@ begin
   Img.PngImage.LoadFromFile(ExpandConstant('{tmp}\supporters.png'));
   Img.Stretch := True;
   { priehladne miesta sa vyplnia farbou stranky (svetly aj tmavy rezim) }
+#ifdef MinutkaNoBackground
   Img.BackColor := MinutkaPage.Surface.Color;
+#else
+  Img.BackColor := clNone;
+#endif
   PngW := Img.PngImage.Width;
   PngH := Img.PngImage.Height;
   ImgW := MinutkaPage.SurfaceWidth;

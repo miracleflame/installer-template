@@ -21,6 +21,8 @@ a prednastaví ju ako cieľový priečinok.
 | Mená podporovateľov | `content/supporters.txt` (obrázok sa po pushnutí pregeneruje sám) |
 | Vzhľad obrázka (farby, písmo) | `tools/render_supporters.py` |
 | Detekcia hry | `include/GameDetect.iss` (nastavenie cez `#define` v projekte) |
+| Licenčné podmienky (2. strana) | `content/license.txt` |
+| Obrázok na pozadí | `assets/background.png` (svetlý), `assets/background-dark.png` (tmavý režim) |
 
 Zmena sa prejaví v každom ďalšom builde všetkých lokalizácií.
 

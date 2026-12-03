@@ -1,0 +1,26 @@
+﻿LICENČNÍ PODMÍNKY ČEŠTINY
+
+Přečtěte si prosím pozorně následující podmínky. Instalací češtiny s nimi souhlasíte.
+
+1. O ČEŠTINĚ
+Tato čeština (dále jen "lokalizace") je neoficiální, nekomerční fanouškovský překlad. Autorem lokalizace je miracleflame. Lokalizace není spojena s vývojáři ani vydavateli hry, kteří ji nijak neschvalují ani nepodporují. Hra a všechny její součásti jsou majetkem jejich vlastníků.
+
+2. CO SMÍTE
+Lokalizaci smíte bezplatně nainstalovat a používat pro svou osobní, nekomerční potřebu s legálně získanou kopií hry.
+
+3. CO NESMÍTE BEZ POVOLENÍ
+Bez předchozího písemného souhlasu autora je zakázáno:
+ a) šířit lokalizaci jako celek, jakoukoli její část nebo její upravenou verzi, a to v jakékoli podobě a jakýmkoli způsobem (např. nahrávání na jiné servery a úložiště, sdílení instalátoru nebo jeho obsahu, začlenění do modpacků, repacků a jiných instalátorů);
+ b) upravovat, překládat do jiných jazyků nebo jinak zpracovávat texty lokalizace a takto vzniklé dílo šířit;
+ c) používat lokalizaci nebo její části komerčně nebo ji zpoplatňovat.
+O povolení můžete požádat na e-mailu: miracle.flame@gmail.com
+
+4. BEZ ZÁRUKY
+Lokalizace se poskytuje "tak, jak je", bez jakékoli záruky. Autor neodpovídá za žádné škody vzniklé její instalací nebo používáním, včetně poškození uložených pozic nebo souborů hry. Instalátor před úpravou zálohuje původní soubory hry a odinstalace je obnoví.
+
+5. AKTUALIZACE HRY
+Lokalizace je určena pro konkrétní verzi hry. Aktualizace hry ji může přepsat nebo znefunkčnit. Instalátor nainstaluje lokalizaci jen do verze hry, pro kterou je určena.
+
+6. KONTAKT
+Dotazy, hlášení chyb a žádosti o povolení: miracle.flame@gmail.com
+Podpora: https://lokalizace.net/teams/miracleflame
