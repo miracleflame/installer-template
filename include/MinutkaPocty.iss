@@ -45,6 +45,8 @@ var
   MinutkaStartTick: LongWord;
   MinutkaTimerID: LongWord;
   MinutkaUnlocked: Boolean;
+  MinutkaHdrSaved: Boolean;
+  MinutkaHdrLeft, MinutkaHdrTop, MinutkaHdrWidth, MinutkaHdrHeight, MinutkaHdrSize: Integer;
 
 function MinutkaSetTimer(hWnd, nIDEvent, uElapse, lpTimerFunc: LongWord): LongWord;
   external 'SetTimer@user32.dll stdcall';
@@ -158,9 +160,46 @@ begin
   Link.Top := T3.Top + T3.Height + Gap;
 end;
 
+{ Nadpis strany: vacsi a vycentrovany cez celu sirku hlavicky; na ostatnych
+  stranach sa hlavicka vrati do povodneho stavu. }
+procedure MinutkaStyleHeader(Big: Boolean);
+var
+  L: TNewStaticText;
+begin
+  L := WizardForm.PageNameLabel;
+  if not MinutkaHdrSaved then
+  begin
+    MinutkaHdrLeft := L.Left;
+    MinutkaHdrTop := L.Top;
+    MinutkaHdrWidth := L.Width;
+    MinutkaHdrHeight := L.Height;
+    MinutkaHdrSize := L.Font.Size;
+    MinutkaHdrSaved := True;
+  end;
+  WizardForm.PageDescriptionLabel.Visible := not Big;
+  WizardForm.WizardSmallBitmapImage.Visible := not Big;
+  if Big then
+  begin
+    L.Font.Size := MinutkaHdrSize + 9;
+    L.Alignment := taCenter;
+    L.WordWrap := False;
+    L.Left := ScaleX(8);
+    L.Width := WizardForm.MainPanel.ClientWidth - ScaleX(16);
+    L.AdjustHeight;
+    L.Top := (WizardForm.MainPanel.ClientHeight - L.Height) div 2;
+  end
+  else
+  begin
+    L.Font.Size := MinutkaHdrSize;
+    L.Alignment := taLeftJustify;
+    L.SetBounds(MinutkaHdrLeft, MinutkaHdrTop, MinutkaHdrWidth, MinutkaHdrHeight);
+  end;
+end;
+
 <event('CurPageChanged')>
 procedure MinutkaCurPageChanged(CurPageID: Integer);
 begin
+  MinutkaStyleHeader(CurPageID = MinutkaPage.ID);
   if WizardSilent then
     Exit;
   if CurPageID = MinutkaPage.ID then
