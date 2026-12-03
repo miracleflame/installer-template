@@ -1,0 +1,14 @@
+name: Bisect (docasne)
+on: [push]
+jobs:
+  b:
+    strategy:
+      fail-fast: false
+      matrix:
+        v: [v1_vars_only, v2_upto_nextvalue, v3_upto_steam, v4_upto_gog, v5_upto_epic, v6_upto_xbox, v7_upto_dir, v8_all]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-installer.yml
+    with:
+      iss-path: example/bisect/${{ matrix.v }}/t.iss
+      template-ref: ${{ github.sha }}

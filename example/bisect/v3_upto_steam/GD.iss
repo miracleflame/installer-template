@@ -1,0 +1,95 @@
+﻿; ============================================================================
+;  GameDetect.iss  -  najde instalaciu hry (Steam / GOG / Epic / Xbox Game Pass)
+;  a prednastavi ju ako cielovy priecinok.
+;
+;  V projektovom .iss PRED #include zadefinuj:
+;    #define GameCheckFile    "Replaced.exe"   ; subor, ktory musi byt v priecinku hry
+;    #define GameSteamFolder  "REPLACED"       ; steamapps\common\<toto>
+;    #define GameTitle        "Replaced"       ; nazov v GOG / Epic (bez ohladu na velkost pismen)
+;    #define GameXboxFolder   "REPLACED"       ; <disk>:\XboxGames\<toto>\Content   (volitelne)
+;  a v [Setup]:
+;    DefaultDirName={code:GameDetectDir}
+;    AppendDefaultDirName=no
+;    DirExistsWarning=no
+;
+;  Na strane vyberu priecinka sa zobrazi, kde sa hra nasla, a instalator
+;  nepusti dalej, ak v zvolenom priecinku chyba GameCheckFile.
+; ============================================================================
+
+#ifndef GameSteamFolder
+  #define GameSteamFolder ""
+#endif
+#ifndef GameTitle
+  #define GameTitle ""
+#endif
+#ifndef GameXboxFolder
+  #define GameXboxFolder GameSteamFolder
+#endif
+
+[CustomMessages]
+GameDetectFound=Hra nalezena (%1). Doporučujeme ponechat tuto složku.
+GameDetectNotFound=Hru se nepodařilo najít automaticky. Vyberte složku, ve které je soubor %1.
+GameDetectWrongDir=Ve zvolené složce není soubor %1.%n%nVyberte složku, do které je hra nainstalovaná.
+
+[Code]
+var
+  GameDetectedDir: String;
+  GameDetectedStore: String;
+  GameDetectDone: Boolean;
+
+function GameDirOk(const Dir: String): Boolean;
+begin
+  Result := (Dir <> '') and FileExists(AddBackslash(Dir) + '{#GameCheckFile}');
+end;
+
+function GameUnescapeJson(const S: String): String;
+begin
+  Result := S;
+  StringChangeEx(Result, '\\', '\', True);
+  StringChangeEx(Result, '\/', '/', True);
+end;
+
+{ Najde dalsi vyskyt "Key": "value" (JSON) alebo "Key"  "value" (VDF),
+  vrati value a z Rest odstrani vsetko az po nu. Prazdny vysledok = uz nic. }
+function GameNextValue(var Rest: String; const Key: String): String;
+var
+  P: Integer;
+begin
+  Result := '';
+  P := Pos('"' + Key + '"', Rest);
+  if P = 0 then begin Rest := ''; Exit; end;
+  Delete(Rest, 1, P + Length(Key) + 1);
+  P := Pos('"', Rest);
+  if P = 0 then begin Rest := ''; Exit; end;
+  Delete(Rest, 1, P);
+  P := Pos('"', Rest);
+  if P = 0 then begin Rest := ''; Exit; end;
+  Result := GameUnescapeJson(Copy(Rest, 1, P - 1));
+  Delete(Rest, 1, P);
+end;
+
+function GameFindSteam: String;
+var
+  SteamPath, Vdf, Lib, Dir, Rest: String;
+  Content: AnsiString;
+begin
+  Result := '';
+  if '{#GameSteamFolder}' = '' then Exit;
+  if not RegQueryStringValue(HKCU, 'Software\Valve\Steam', 'SteamPath', SteamPath) then
+    if not RegQueryStringValue(HKLM32, 'SOFTWARE\Valve\Steam', 'InstallPath', SteamPath) then
+      SteamPath := ExpandConstant('{commonpf32}\Steam');
+  StringChangeEx(SteamPath, '/', '\', True);
+  Dir := AddBackslash(SteamPath) + 'steamapps\common\{#GameSteamFolder}';
+  if GameDirOk(Dir) then begin Result := Dir; Exit; end;
+  Vdf := AddBackslash(SteamPath) + 'steamapps\libraryfolders.vdf';
+  if not LoadStringFromFile(Vdf, Content) then Exit;
+  Rest := String(Content);
+  while Rest <> '' do
+  begin
+    Lib := GameNextValue(Rest, 'path');
+    if Lib = '' then Break;
+    Dir := AddBackslash(Lib) + 'steamapps\common\{#GameSteamFolder}';
+    if GameDirOk(Dir) then begin Result := Dir; Exit; end;
+  end;
+end;
+
