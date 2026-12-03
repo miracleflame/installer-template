@@ -14,10 +14,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        iss: [example/installer/installer.iss, example/installer/test-gamedetect.iss]
+        include:
+          - iss: example/installer/installer.iss
+            prebuild: ''
+          - iss: example/installer/test-gamedetect.iss
+            prebuild: ''
+          - iss: example/installer/test-unitypatcher.iss
+            prebuild: |
+              New-Item -ItemType Directory -Force example/installer/_build/patcher, example/installer/_build/data | Out-Null
+              Set-Content example/installer/_build/patcher/cz_patcher.exe 'atrapa'
+              Set-Content example/installer/_build/data/manifest.json '{}'
     permissions:
       contents: write
     uses: ./.github/workflows/build-installer.yml
     with:
       iss-path: ${{ matrix.iss }}
+      prebuild: ${{ matrix.prebuild }}
       template-ref: ${{ github.sha }}

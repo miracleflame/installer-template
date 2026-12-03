@@ -38,6 +38,30 @@ Zmena sa prejaví v každom ďalšom builde všetkých lokalizácií.
 2. Skopíruj `example/.github/workflows/release-installer.yml` do `.github/workflows/`.
 3. Vydanie: `git tag v1.0.0` a `git push origin v1.0.0`. Hotové `.exe` sa priloží k Release.
 
+## Unity hry: import prekladu priamo do herných súborov
+
+`tools/unity_patcher` + `include/UnityPatcher.iss` - pre hry, kde sa preklad importuje
+ako UABEA exporty (JSON / PNG) do `*.assets` a Addressables bundle (napr. ReplacedCZ).
+
+- `cz_patcher.exe` (Python + UnityPy, zabalený cez PyInstaller) overí verziu hry
+  (`PlayerSettings.bundleVersion`), zálohuje originály, naimportuje súbory a vypisuje priebeh.
+  Štruktúru MonoBehaviourov generuje z `GameAssembly.dll` (IL2CPP) alebo `Managed` (Mono) hry hráča.
+- `build_manifest.py` z priečinka exportov vyrobí `manifest.json`. Cieľ určuje názov súboru:
+  `<meno>-<súbor>.assets-<PathID>.json|png` a `<meno>-CAB-<hash>-<PathID>.json|png` (bundle).
+- `build.ps1` = manifest + PyInstaller + selftest; volá sa ako `prebuild` v workflowe projektu:
+
+```yaml
+    with:
+      iss-path: installer/Hra.iss
+      python-version: '3.12'
+      prebuild: >-
+        & "$env:TEMPLATE_DIR/tools/unity_patcher/build.ps1" -Source "1.1.4.0(1349)"
+        -Out installer/_build -Version "1.1.4.0 (1349)" -DataDir Hra_Data -Title "Hra - cestina"
+```
+
+V projektovom `.iss` stačí nastaviť `#define` (pozri hlavičku `include/UnityPatcher.iss`)
+a pridať `#include` po `GameDetect.iss`. Hotový príklad: repozitár ReplacedCZ.
+
 ## Poznámky
 
 - Repozitár musí zostať **verejný**, inak ho workflowy iných repozitárov nemôžu volať.
