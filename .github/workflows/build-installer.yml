@@ -100,10 +100,15 @@ jobs:
             "${{ inputs.iss-path }}"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Nazov artefaktu
+        id: art
+        shell: pwsh
+        run: '"name=" + [IO.Path]::GetFileNameWithoutExtension("${{ inputs.iss-path }}") >> $env:GITHUB_OUTPUT'
+
       - name: Artefakt (aj bez tagu)
         uses: actions/upload-artifact@v4
         with:
-          name: installer
+          name: ${{ steps.art.outputs.name }}
           path: _out/*.exe
 
       - name: GitHub Release

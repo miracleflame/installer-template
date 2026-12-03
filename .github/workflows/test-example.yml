@@ -11,9 +11,13 @@ on:
 
 jobs:
   example:
+    strategy:
+      fail-fast: false
+      matrix:
+        iss: [example/installer/installer.iss, example/installer/test-gamedetect.iss]
     permissions:
       contents: write
     uses: ./.github/workflows/build-installer.yml
     with:
-      iss-path: example/installer/installer.iss
+      iss-path: ${{ matrix.iss }}
       template-ref: ${{ github.sha }}
