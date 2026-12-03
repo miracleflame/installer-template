@@ -23,6 +23,16 @@ on:
         required: false
         type: string
         default: main
+      python-version:
+        description: Ak je zadane, nainstaluje Python (pre prebuild krok)
+        required: false
+        type: string
+        default: ''
+      prebuild:
+        description: PowerShell prikazy spustene pred kompilaciou (napr. build patchera)
+        required: false
+        type: string
+        default: ''
 
 jobs:
   build:
@@ -40,6 +50,19 @@ jobs:
           ref: ${{ inputs.template-ref }}
           path: _template
 
+      - name: Python
+        if: inputs.python-version != ''
+        uses: actions/setup-python@v6
+        with:
+          python-version: ${{ inputs.python-version }}
+
+      - name: Prebuild
+        if: inputs.prebuild != ''
+        shell: pwsh
+        env:
+          TEMPLATE_DIR: ${{ github.workspace }}\_template
+        run: ${{ inputs.prebuild }}
+
       - name: Najdi alebo nainstaluj Inno Setup
         shell: pwsh
         run: |
@@ -48,7 +71,10 @@ jobs:
               Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
           }
           $iscc = Find-Iscc
-          if (-not $iscc) { choco install innosetup -y --no-progress; $iscc = Find-Iscc }
+          # sablona potrebuje Inno Setup 6.5.2+; starsiu verziu na runneri aktualizujeme
+          $ok = $false
+          if ($iscc) { $v = (Get-Item $iscc).VersionInfo.FileVersion; Write-Host "Inno Setup $v"; $ok = ([version]($v -replace '[^\d\.].*$','')) -ge [version]'6.5.2' }
+          if (-not $ok) { choco upgrade innosetup -y --no-progress; $iscc = Find-Iscc }
           if (-not $iscc) { throw "ISCC.exe sa nenasiel" }
           Write-Host "ISCC: $iscc"
           "ISCC=$iscc" >> $env:GITHUB_ENV

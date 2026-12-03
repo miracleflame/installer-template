@@ -7,24 +7,28 @@
 ;  odporucane WizardSizePercent=150 (aby sa vsetko zmestilo bez zmensenia).
 ;
 ;  Strana je zamknuta MinutkaSeconds sekund (predvolene 60) bez viditelneho
-;  odpoctu. Tlacidlo ma pocas zamku text MinutkaWaitButton, potom
+;  odpoctu. Tlacidlo ma pocas zamku text MinutkaWaitButton ("Čti..."), potom
 ;  MinutkaContinueButton. Pri /SILENT a /VERYSILENT sa zamok neuplatni.
 ;
 ;  Texty: [CustomMessages] nizsie.  Mena: content/supporters.txt
-;  (obrazok assets/supporters.bmp sa z neho generuje automaticky).
+;  (obrazok assets/supporters.png sa z neho generuje automaticky).
 ; ============================================================================
+
+#if Ver < EncodeVer(6,5,2)
+  #error MinutkaPocty potrebuje Inno Setup 6.5.2 alebo novsi (PNG s priehladnostou)
+#endif
 
 #ifndef MinutkaSeconds
   #define MinutkaSeconds 60
 #endif
 
 [Files]
-Source: "{#TemplateDir}\assets\supporters.bmp"; Flags: dontcopy
+Source: "{#TemplateDir}\assets\supporters.png"; Flags: dontcopy
 
 [CustomMessages]
 MinutkaTitle=MINUTKA POCTY A SEBAREFLEXE
 MinutkaSubtitle=
-MinutkaWaitButton=Čtěte...
+MinutkaWaitButton=Čti...
 MinutkaContinueButton=Pokračovat
 MinutkaText1=Poděkujme společně těm pár příčetným, co vědí, že práci na kvalitních lokalizacích je správné podpořit. Mnozí z nich přestřelili očekávanou částku několikanásobně a dokonce mi bylo řečeno, že tu lokalizaci vlastně ani nepotřebují, jen dělají správnou věc.
 MinutkaText2=Ano, přesně tak, správnou věc.
@@ -89,6 +93,7 @@ begin
   Result.Parent := MinutkaPage.Surface;
   Result.AutoSize := False;
   Result.WordWrap := True;
+  Result.Alignment := taCenter;
   Result.Left := 0;
   Result.Top := Top;
   Result.Width := MinutkaPage.SurfaceWidth;
@@ -102,7 +107,7 @@ procedure MinutkaInitializeWizard; <event 'InitializeWizard'>;
 var
   T1, T2, T3, Link: TNewStaticText;
   Img: TBitmapImage;
-  Gap, Y, ImgW, ImgH, Free: Integer;
+  Gap, Y, ImgW, ImgH, PngW, PngH, Free: Integer;
 begin
   MinutkaPage := CreateCustomPage(wpWelcome,
     CustomMessage('MinutkaTitle'), CustomMessage('MinutkaSubtitle'));
@@ -111,13 +116,17 @@ begin
   T1 := MinutkaLabel(CustomMessage('MinutkaText1'), 0, False);
   T2 := MinutkaLabel(CustomMessage('MinutkaText2'), T1.Top + T1.Height + Gap, True);
 
-  ExtractTemporaryFile('supporters.bmp');
+  ExtractTemporaryFile('supporters.png');
   Img := TBitmapImage.Create(MinutkaPage);
   Img.Parent := MinutkaPage.Surface;
-  Img.Bitmap.LoadFromFile(ExpandConstant('{tmp}\supporters.bmp'));
+  Img.PngImage.LoadFromFile(ExpandConstant('{tmp}\supporters.png'));
   Img.Stretch := True;
+  { priehladne miesta sa vyplnia farbou stranky (svetly aj tmavy rezim) }
+  Img.BackColor := MinutkaPage.Surface.Color;
+  PngW := Img.PngImage.Width;
+  PngH := Img.PngImage.Height;
   ImgW := MinutkaPage.SurfaceWidth;
-  ImgH := ImgW * Img.Bitmap.Height div Img.Bitmap.Width;
+  ImgH := ImgW * PngH div PngW;
   Img.Top := T2.Top + T2.Height + Gap;
 
   T3 := MinutkaLabel(CustomMessage('MinutkaText3'), 0, False);
@@ -126,6 +135,10 @@ begin
   Link.Font.Style := [fsUnderline, fsBold];
   Link.Font.Color := clHotLight;
   Link.Cursor := crHand;
+  { odkaz len tak siroky ako text, aby sa nedalo kliknut vedla }
+  Link.AutoSize := True;
+  Link.WordWrap := False;
+  Link.Left := (MinutkaPage.SurfaceWidth - Link.Width) div 2;
   Link.OnClick := @MinutkaLinkClick;
 
   { Ak by sa vsetko nezmestilo, zmensi obrazok (zachova pomer stran). }
@@ -135,7 +148,7 @@ begin
     ImgH := Free;
     if ImgH < ScaleY(60) then
       ImgH := ScaleY(60);
-    ImgW := ImgH * Img.Bitmap.Width div Img.Bitmap.Height;
+    ImgW := ImgH * PngW div PngH;
   end;
   Img.SetBounds((MinutkaPage.SurfaceWidth - ImgW) div 2, Img.Top, ImgW, ImgH);
 
