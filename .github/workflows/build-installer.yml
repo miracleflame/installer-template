@@ -100,6 +100,13 @@ jobs:
             "${{ inputs.iss-path }}"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Vypis predspracovaneho skriptu (len pri chybe a ak existuje)
+        if: failure()
+        shell: pwsh
+        run: |
+          $f = Join-Path (Split-Path "${{ inputs.iss-path }}") 'Preprocessed.iss'
+          if (Test-Path $f) { $i = 0; Get-Content $f | ForEach-Object { $i++; '{0,5}: {1}' -f $i, $_ } }
+
       - name: Nazov artefaktu
         id: art
         shell: pwsh
