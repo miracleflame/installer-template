@@ -193,5 +193,5 @@ begin
   MinutkaStopTimer;
 end;
 
-; Koniec suboru: dalsia sekcia musi byt mimo [Code], inak by BOM dalsieho #include skoncil v Pascal kode.
+{ Koniec suboru: dalsia sekcia musi byt mimo [Code], inak by BOM dalsieho #include skoncil v Pascal kode. }
 [CustomMessages]
