@@ -1,0 +1,14 @@
+# Podporovatelia zobrazeni na prvej strane instalatora.
+# Riadok so * na zaciatku = hlavne podakovanie (vacsie, navrchu).
+# Format: Meno | text za menom
+# Po ulozeni a pushnuti sa obrazok assets/supporters.bmp pregeneruje automaticky.
+* Cuennengruedden | úplně největší díky
+Pan Rumcaj | děkujeme
+DefaultCZ | děkujeme
+Petr M | děkujeme
+Patrik P | děkujeme
+Matúš K | děkujeme
+Michal fajnes B | děkujeme
+Jakub K | děkujeme
+Petr K | děkujeme
+xorxos | děkujeme

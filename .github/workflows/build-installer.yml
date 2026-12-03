@@ -1,0 +1,87 @@
+# Zdielany (reusable) workflow: skompiluje Inno Setup instalator volajuceho
+# repozitara so spolocnou prvou stranou z tohto repozitara a pri tagu ho
+# prilozi k GitHub Release.
+name: Build CZ installer
+
+on:
+  workflow_call:
+    inputs:
+      iss-path:
+        description: Cesta k .iss skriptu v repozitari lokalizacie
+        required: true
+        type: string
+      version:
+        description: Verzia instalatora (prazdne = z tagu, bez uvodneho "v")
+        required: false
+        type: string
+        default: ''
+      template-repo:
+        required: false
+        type: string
+        default: miracleflame/installer-template
+      template-ref:
+        required: false
+        type: string
+        default: main
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout lokalizacie
+        uses: actions/checkout@v5
+
+      - name: Checkout sablony
+        uses: actions/checkout@v5
+        with:
+          repository: ${{ inputs.template-repo }}
+          ref: ${{ inputs.template-ref }}
+          path: _template
+
+      - name: Najdi alebo nainstaluj Inno Setup
+        shell: pwsh
+        run: |
+          function Find-Iscc {
+            Get-ChildItem "${env:ProgramFiles(x86)}\Inno Setup*\ISCC.exe", "$env:ProgramFiles\Inno Setup*\ISCC.exe" -ErrorAction SilentlyContinue |
+              Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
+          }
+          $iscc = Find-Iscc
+          if (-not $iscc) { choco install innosetup -y --no-progress; $iscc = Find-Iscc }
+          if (-not $iscc) { throw "ISCC.exe sa nenasiel" }
+          Write-Host "ISCC: $iscc"
+          "ISCC=$iscc" >> $env:GITHUB_ENV
+
+      - name: Urci verziu
+        id: ver
+        shell: pwsh
+        run: |
+          $v = '${{ inputs.version }}'
+          if (-not $v) {
+            if ('${{ github.ref_type }}' -eq 'tag') { $v = '${{ github.ref_name }}' -replace '^v', '' }
+            else { $v = '0.0.0-dev' }
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Kompilacia
+        shell: pwsh
+        run: |
+          & $env:ISCC `
+            "/DTemplateDir=$env:GITHUB_WORKSPACE\_template" `
+            "/DAppVersion=${{ steps.ver.outputs.version }}" `
+            "/O$env:GITHUB_WORKSPACE\_out" `
+            "${{ inputs.iss-path }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Artefakt (aj bez tagu)
+        uses: actions/upload-artifact@v4
+        with:
+          name: installer
+          path: _out/*.exe
+
+      - name: GitHub Release
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: _out/*.exe

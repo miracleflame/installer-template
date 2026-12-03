@@ -1,0 +1,177 @@
+﻿; ============================================================================
+;  MinutkaPocty.iss  -  spolocna prva strana vsetkych instalatorov lokalizacii
+;
+;  Pouzitie v projektovom .iss (ZA sekciami [Setup] a [Languages]):
+;      #include TemplateDir + "\include\MinutkaPocty.iss"
+;  V [Setup] projektu: DisableWelcomePage=yes, WizardStyle=modern,
+;  odporucane WizardSizePercent=150 (aby sa vsetko zmestilo bez zmensenia).
+;
+;  Strana je zamknuta MinutkaSeconds sekund (predvolene 60) bez viditelneho
+;  odpoctu. Tlacidlo ma pocas zamku text MinutkaWaitButton, potom
+;  MinutkaContinueButton. Pri /SILENT a /VERYSILENT sa zamok neuplatni.
+;
+;  Texty: [CustomMessages] nizsie.  Mena: content/supporters.txt
+;  (obrazok assets/supporters.bmp sa z neho generuje automaticky).
+; ============================================================================
+
+#ifndef MinutkaSeconds
+  #define MinutkaSeconds 60
+#endif
+
+[Files]
+Source: "{#TemplateDir}\assets\supporters.bmp"; Flags: dontcopy
+
+[CustomMessages]
+MinutkaTitle=MINUTKA POCTY A SEBAREFLEXE
+MinutkaSubtitle=
+MinutkaWaitButton=Čtěte...
+MinutkaContinueButton=Pokračovat
+MinutkaText1=Poděkujme společně těm pár příčetným, co vědí, že práci na kvalitních lokalizacích je správné podpořit. Mnozí z nich přestřelili očekávanou částku několikanásobně a dokonce mi bylo řečeno, že tu lokalizaci vlastně ani nepotřebují, jen dělají správnou věc.
+MinutkaText2=Ano, přesně tak, správnou věc.
+MinutkaText3=Každý má čas podívat se na sebe a přehodnotit své konání... co je správné a co je parazitování.%n%nPokud je někomu zatěžko během minuty naskenovat QR platbu a poděkovat částkou na jediný drink, nezbývá mu nic jiného než vydržet ten pohled na sebe v zrcadle...
+MinutkaLinkText=Přeskočit na správnou věc...
+MinutkaLinkURL=https://lokalizace.net/teams/miracleflame
+
+[Code]
+const
+  MINUTKA_LOCK_MS = {#MinutkaSeconds} * 1000;
+
+var
+  MinutkaPage: TWizardPage;
+  MinutkaStartTick: LongWord;
+  MinutkaTimerID: LongWord;
+  MinutkaUnlocked: Boolean;
+
+function MinutkaSetTimer(hWnd, nIDEvent, uElapse, lpTimerFunc: LongWord): LongWord;
+  external 'SetTimer@user32.dll stdcall';
+function MinutkaKillTimer(hWnd, uIDEvent: LongWord): BOOL;
+  external 'KillTimer@user32.dll stdcall';
+function MinutkaGetTickCount: LongWord;
+  external 'GetTickCount@kernel32.dll stdcall';
+
+procedure MinutkaStopTimer;
+begin
+  if MinutkaTimerID <> 0 then
+  begin
+    MinutkaKillTimer(0, MinutkaTimerID);
+    MinutkaTimerID := 0;
+  end;
+end;
+
+procedure MinutkaUnlock;
+begin
+  MinutkaStopTimer;
+  MinutkaUnlocked := True;
+  if WizardForm.CurPageID = MinutkaPage.ID then
+  begin
+    WizardForm.NextButton.Caption := CustomMessage('MinutkaContinueButton');
+    WizardForm.NextButton.Enabled := True;
+  end;
+end;
+
+procedure MinutkaOnTimer(Wnd, Msg, IDEvent, Time: LongWord);
+begin
+  if MinutkaGetTickCount - MinutkaStartTick >= MINUTKA_LOCK_MS then
+    MinutkaUnlock;
+end;
+
+procedure MinutkaLinkClick(Sender: TObject);
+var
+  ErrorCode: Integer;
+begin
+  ShellExecAsOriginalUser('open', CustomMessage('MinutkaLinkURL'), '', '',
+    SW_SHOWNORMAL, ewNoWait, ErrorCode);
+end;
+
+function MinutkaLabel(const Text: String; Top: Integer; Bold: Boolean): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(MinutkaPage);
+  Result.Parent := MinutkaPage.Surface;
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.Left := 0;
+  Result.Top := Top;
+  Result.Width := MinutkaPage.SurfaceWidth;
+  if Bold then
+    Result.Font.Style := [fsBold, fsItalic];
+  Result.Caption := Text;
+  Result.AdjustHeight;
+end;
+
+procedure MinutkaInitializeWizard; <event 'InitializeWizard'>;
+var
+  T1, T2, T3, Link: TNewStaticText;
+  Img: TBitmapImage;
+  Gap, Y, ImgW, ImgH, Free: Integer;
+begin
+  MinutkaPage := CreateCustomPage(wpWelcome,
+    CustomMessage('MinutkaTitle'), CustomMessage('MinutkaSubtitle'));
+  Gap := ScaleY(8);
+
+  T1 := MinutkaLabel(CustomMessage('MinutkaText1'), 0, False);
+  T2 := MinutkaLabel(CustomMessage('MinutkaText2'), T1.Top + T1.Height + Gap, True);
+
+  ExtractTemporaryFile('supporters.bmp');
+  Img := TBitmapImage.Create(MinutkaPage);
+  Img.Parent := MinutkaPage.Surface;
+  Img.Bitmap.LoadFromFile(ExpandConstant('{tmp}\supporters.bmp'));
+  Img.Stretch := True;
+  ImgW := MinutkaPage.SurfaceWidth;
+  ImgH := ImgW * Img.Bitmap.Height div Img.Bitmap.Width;
+  Img.Top := T2.Top + T2.Height + Gap;
+
+  T3 := MinutkaLabel(CustomMessage('MinutkaText3'), 0, False);
+
+  Link := MinutkaLabel(CustomMessage('MinutkaLinkText'), 0, False);
+  Link.Font.Style := [fsUnderline, fsBold];
+  Link.Font.Color := clHotLight;
+  Link.Cursor := crHand;
+  Link.OnClick := @MinutkaLinkClick;
+
+  { Ak by sa vsetko nezmestilo, zmensi obrazok (zachova pomer stran). }
+  Free := MinutkaPage.SurfaceHeight - Img.Top - Gap - T3.Height - Gap - Link.Height;
+  if ImgH > Free then
+  begin
+    ImgH := Free;
+    if ImgH < ScaleY(60) then
+      ImgH := ScaleY(60);
+    ImgW := ImgH * Img.Bitmap.Width div Img.Bitmap.Height;
+  end;
+  Img.SetBounds((MinutkaPage.SurfaceWidth - ImgW) div 2, Img.Top, ImgW, ImgH);
+
+  Y := Img.Top + ImgH + Gap;
+  T3.Top := Y;
+  Link.Top := T3.Top + T3.Height + Gap;
+end;
+
+procedure MinutkaCurPageChanged(CurPageID: Integer); <event 'CurPageChanged'>;
+begin
+  if WizardSilent then
+    Exit;
+  if CurPageID = MinutkaPage.ID then
+  begin
+    if MinutkaUnlocked then
+      WizardForm.NextButton.Caption := CustomMessage('MinutkaContinueButton')
+    else
+    begin
+      WizardForm.NextButton.Enabled := False;
+      WizardForm.NextButton.Caption := CustomMessage('MinutkaWaitButton');
+      if MinutkaTimerID = 0 then
+      begin
+        MinutkaStartTick := MinutkaGetTickCount;
+        MinutkaTimerID := MinutkaSetTimer(0, 0, 500, CreateCallback(@MinutkaOnTimer));
+      end;
+    end;
+  end;
+end;
+
+function MinutkaNextButtonClick(CurPageID: Integer): Boolean; <event 'NextButtonClick'>;
+begin
+  { Poistka aj proti klavese Enter. }
+  Result := WizardSilent or (CurPageID <> MinutkaPage.ID) or MinutkaUnlocked;
+end;
+
+procedure MinutkaDeinitializeSetup; <event 'DeinitializeSetup'>;
+begin
+  MinutkaStopTimer;
+end;

@@ -1,0 +1,16 @@
+# Skopiruj do repozitara lokalizacie ako .github/workflows/release-installer.yml
+# Release: git tag v1.0.0 && git push origin v1.0.0
+name: Release installer
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  installer:
+    permissions:
+      contents: write
+    uses: miracleflame/installer-template/.github/workflows/build-installer.yml@main
+    with:
+      iss-path: installer/installer.iss

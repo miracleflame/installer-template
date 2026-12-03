@@ -1,0 +1,19 @@
+# Pri kazdej zmene sablony skompiluje ukazkovy instalator, aby sa chyba
+# ukazala hned tu, a nie az pri releasi niektorej lokalizacie.
+# Hotove .exe je na stiahnutie v Actions > beh > Artifacts.
+name: Test example installer
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  example:
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-installer.yml
+    with:
+      iss-path: example/installer/installer.iss
+      template-ref: ${{ github.sha }}
