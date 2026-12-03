@@ -207,3 +207,6 @@ begin
     Result := False;
   end;
 end;
+
+; Koniec suboru: dalsia sekcia musi byt mimo [Code], inak by BOM dalsieho #include skoncil v Pascal kode.
+[CustomMessages]

@@ -31,4 +31,3 @@ Name: "cz"; MessagesFile: "compiler:Languages\Czech.isl"
 [Files]
 Source: "..\data\README.txt"; DestDir: "{app}\_GameDetectTest"
 
-#expr SaveToFile(AddBackslash(SourcePath) + "Preprocessed.iss")
