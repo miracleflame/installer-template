@@ -32,6 +32,12 @@ Zmena sa prejaví v každom ďalšom builde všetkých lokalizácií.
 - **Test example installer**: po každej zmene skompiluje ukážkový inštalátor. `.exe` na vyskúšanie je v Actions, pri konkrétnom behu, v časti Artifacts.
 - **build-installer.yml**: zdieľaný workflow, ktorý volajú repozitáre lokalizácií.
 
+## Najjednoduchšie: jeden include
+
+`include/LocalizationInstaller.iss` poskladá celý inštalátor: [Setup], češtinu, prvú stranu,
+licenciu, pozadie, detekciu hry, voliteľne Unity import a na konci "Spustit hru".
+Projekt nastaví len `#define` (pozri hlavičku súboru) a prípadne vlastné `[Files]`.
+
 ## Zapojenie do repozitára lokalizácie
 
 1. Skopíruj `example/installer/installer.iss` do `installer/installer.iss` a uprav názov, `AppId`, cieľový priečinok a `[Files]`.
@@ -48,19 +54,16 @@ ako UABEA exporty (JSON / PNG) do `*.assets` a Addressables bundle (napr. Replac
   Štruktúru MonoBehaviourov generuje z `GameAssembly.dll` (IL2CPP) alebo `Managed` (Mono) hry hráča.
 - `build_manifest.py` z priečinka exportov vyrobí `manifest.json`. Cieľ určuje názov súboru:
   `<meno>-<súbor>.assets-<PathID>.json|png` a `<meno>-CAB-<hash>-<PathID>.json|png` (bundle).
-- `build.ps1` = manifest + PyInstaller + selftest; volá sa ako `prebuild` v workflowe projektu:
+- `build.ps1` = manifest + PyInstaller + selftest; zdieľaný workflow ho spustí sám:
 
 ```yaml
     with:
       iss-path: installer/Hra.iss
-      python-version: '3.12'
-      prebuild: >-
-        & "$env:TEMPLATE_DIR/tools/unity_patcher/build.ps1" -Source "1.1.4.0(1349)"
-        -Out installer/_build -Version "1.1.4.0 (1349)" -DataDir Hra_Data -Title "Hra - cestina"
+      unity-data-dir: Hra_Data      # priečinok s exportmi = obsah installer/game_version.txt
 ```
 
-V projektovom `.iss` stačí nastaviť `#define` (pozri hlavičku `include/UnityPatcher.iss`)
-a pridať `#include` po `GameDetect.iss`. Hotový príklad: repozitár ReplacedCZ.
+V projektovom `.iss` stačí `#define UnityPatcher` pred `#include ...LocalizationInstaller.iss`.
+Hotový príklad: repozitár ReplacedCZ.
 
 ## Poznámky
 

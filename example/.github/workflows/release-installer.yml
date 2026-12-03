@@ -14,3 +14,5 @@ jobs:
     uses: miracleflame/installer-template/.github/workflows/build-installer.yml@main
     with:
       iss-path: installer/installer.iss
+      # Unity hra s importom do herných súborov (cz_patcher):
+      # unity-data-dir: Hra_Data            # + installer/game_version.txt = priecinok s exportmi

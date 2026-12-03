@@ -28,6 +28,16 @@ on:
         required: false
         type: string
         default: ''
+      unity-data-dir:
+        description: Unity hra - nazov priecinka <Hra>_Data; ak je zadany, postavi sa cz_patcher (tools/unity_patcher)
+        required: false
+        type: string
+        default: ''
+      unity-source:
+        description: Priecinok s UABEA exportmi (prazdne = obsah game_version.txt vedla .iss)
+        required: false
+        type: string
+        default: ''
       prebuild:
         description: PowerShell prikazy spustene pred kompilaciou (napr. build patchera)
         required: false
@@ -51,10 +61,21 @@ jobs:
           path: _template
 
       - name: Python
-        if: inputs.python-version != ''
+        if: inputs.python-version != '' || inputs.unity-data-dir != ''
         uses: actions/setup-python@v6
         with:
-          python-version: ${{ inputs.python-version }}
+          python-version: ${{ inputs.python-version || '3.12' }}
+
+      - name: Unity patcher (cz_patcher + data)
+        if: inputs.unity-data-dir != ''
+        shell: pwsh
+        run: |
+          $issDir = Split-Path "${{ inputs.iss-path }}"
+          $src = '${{ inputs.unity-source }}'
+          if (-not $src) { $src = (Get-Content (Join-Path $issDir 'game_version.txt') -Raw).Trim() }
+          & "$env:GITHUB_WORKSPACE/_template/tools/unity_patcher/build.ps1" -Source $src `
+            -Out (Join-Path $issDir '_build') -DataDir '${{ inputs.unity-data-dir }}'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Prebuild
         if: inputs.prebuild != ''
