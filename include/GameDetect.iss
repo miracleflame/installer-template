@@ -183,7 +183,8 @@ begin
     Result := ExpandConstant('{commonpf}\{#GameSteamFolder}');
 end;
 
-procedure GameDetectCurPageChanged(CurPageID: Integer); <event('CurPageChanged')>;
+<event('CurPageChanged')>
+procedure GameDetectCurPageChanged(CurPageID: Integer);
 begin
   if CurPageID = wpSelectDir then
   begin
@@ -195,7 +196,8 @@ begin
   end;
 end;
 
-function GameDetectNextButtonClick(CurPageID: Integer): Boolean; <event('NextButtonClick')>;
+<event('NextButtonClick')>
+function GameDetectNextButtonClick(CurPageID: Integer): Boolean;
 begin
   Result := True;
   if (CurPageID = wpSelectDir) and not GameDirOk(WizardDirValue) then

@@ -103,7 +103,8 @@ begin
   Result.AdjustHeight;
 end;
 
-procedure MinutkaInitializeWizard; <event('InitializeWizard')>;
+<event('InitializeWizard')>
+procedure MinutkaInitializeWizard;
 var
   T1, T2, T3, Link: TNewStaticText;
   Img: TBitmapImage;
@@ -157,7 +158,8 @@ begin
   Link.Top := T3.Top + T3.Height + Gap;
 end;
 
-procedure MinutkaCurPageChanged(CurPageID: Integer); <event('CurPageChanged')>;
+<event('CurPageChanged')>
+procedure MinutkaCurPageChanged(CurPageID: Integer);
 begin
   if WizardSilent then
     Exit;
@@ -178,13 +180,15 @@ begin
   end;
 end;
 
-function MinutkaNextButtonClick(CurPageID: Integer): Boolean; <event('NextButtonClick')>;
+<event('NextButtonClick')>
+function MinutkaNextButtonClick(CurPageID: Integer): Boolean;
 begin
   { Poistka aj proti klavese Enter. }
   Result := WizardSilent or (CurPageID <> MinutkaPage.ID) or MinutkaUnlocked;
 end;
 
-procedure MinutkaDeinitializeSetup; <event('DeinitializeSetup')>;
+<event('DeinitializeSetup')>
+procedure MinutkaDeinitializeSetup;
 begin
   MinutkaStopTimer;
 end;
