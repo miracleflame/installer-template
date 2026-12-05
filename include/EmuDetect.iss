@@ -50,9 +50,9 @@ EmuDetectPrevUnknown=emulátor neurčen
 EmuRunAfter=Spustit emulátor
 EmuVerInfo=Překlad je určen pro verzi hry %1.
 EmuVerOk=Překlad je určen pro verzi hry %1 - v emulátoru je hra ve stejné verzi.
-EmuVerFound=Překlad je určen pro verzi hry %1, ale v emulátoru je hra ve verzi %2!
-EmuVerUnknown=Překlad je určen pro verzi hry %1. Verzi hry se nepodařilo zjistit - ověřte ji v emulátoru (Vlastnosti hry), na jiné verzi nemusí překlad fungovat.
-EmuVerMismatch=POZOR - NESOUHLASÍ VERZE HRY!%n%nV emulátoru je hra ve verzi %1, ale tento překlad je pro verzi %2.%n%nNa jiné verzi nemusí překlad fungovat a hra může i spadnout. Stáhněte si překlad pro svou verzi hry, nebo použijte hru ve verzi %2.%n%nPřesto pokračovat?
+EmuVerFound=Překlad je určen pro verzi hry %1, ale v emulátoru je hra ve verzi %2! Překlad je samostatný mod a herní soubory nemění: pokud nebude fungovat, stačí ho odinstalovat (nebo vypnout v emulátoru: Vlastnosti hry > Add-ons) a vše bude jako dřív.
+EmuVerUnknown=Překlad je určen pro verzi hry %1. Verzi hry se nepodařilo zjistit - ověřte ji v emulátoru (Vlastnosti hry), na jiné verzi nemusí překlad fungovat. Překlad je samostatný mod a herní soubory nemění: pokud nebude fungovat, stačí ho odinstalovat (nebo vypnout v emulátoru: Vlastnosti hry > Add-ons) a vše bude jako dřív.
+EmuVerMismatch=POZOR - NESOUHLASÍ VERZE HRY!%n%nV emulátoru je hra ve verzi %1, ale tento překlad je pro verzi %2.%n%nNa jiné verzi nemusí překlad fungovat a hra může i spadnout. Stáhněte si překlad pro svou verzi hry, nebo použijte hru ve verzi %2.%n%nPřeklad je samostatný mod a herní soubory nemění: pokud nebude fungovat, stačí ho odinstalovat (nebo vypnout v emulátoru: Vlastnosti hry > Add-ons) a vše bude jako dřív.%n%nPřesto nainstalovat?
 
 [Code]
 var
