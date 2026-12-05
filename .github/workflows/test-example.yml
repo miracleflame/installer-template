@@ -19,6 +19,8 @@ jobs:
             prebuild: ''
           - iss: example/installer/test-gamedetect.iss
             prebuild: ''
+          - iss: example/installer/test-emudetect.iss
+            prebuild: ''
           - iss: example/installer/test-unitypatcher.iss
             prebuild: |
               New-Item -ItemType Directory -Force example/installer/_build/patcher, example/installer/_build/data | Out-Null

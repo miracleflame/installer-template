@@ -1,0 +1,358 @@
+﻿; ============================================================================
+;  EmuDetect.iss  -  najde Switch emulator hraca a prednastavi priecinok modu
+;  <load>\<TitleID>\<ModFolder>  (yuzu-rodina: Fritchii, Eden, Citron, Sudachi,
+;  Suyu, Torzu, Eglantine, yuzu)  alebo  mods\contents\<TitleID>\<ModFolder>  (Ryujinx).
+;
+;  V projektovom .iss PRED #include LocalizationInstaller.iss zadefinuj:
+;    #define SwitchTitleId    "0400486024DEC000"   ; Title ID hry
+;    #define SwitchModFolder  "OoT_CZ"             ; nazov priecinka modu
+;  LocalizationInstaller.iss potom namiesto GameDetect pouzije tento subor.
+;
+;  Kde hlada (vyhrava kandidat s najvyssim skore):
+;    1. predchadzajuca instalacia tohto prekladu (Uninstall\{AppGuid}_is1)        skore 5
+;    2. Uninstall polozky v registroch (DisplayName zacina nazvom emulatora)
+;    3. zastupcovia (.lnk) na ploche, v Starte a na paneli uloh
+;    4. %APPDATA%\<emulator>
+;  Portable instalacia = vedla .exe je priecinok user (Ryujinx: portable).
+;  Priecinok load sa cita z user\config\qt-config.ini (load_directory=), inak user\load.
+;  Skore: 4 = mod uz je nainstalovany, 3 = existuje load\<TitleID>,
+;         2 = hra uz bezala (cache\game_list alebo cache\shader), 1 = len emulator.
+; ============================================================================
+
+#ifndef SwitchModFolder
+  #define SwitchModFolder "CZ"
+#endif
+
+[CustomMessages]
+EmuDetectFound=Nalezen emulátor %1. Překlad se nainstaluje do jeho složky s mody - doporučujeme ponechat.
+EmuDetectNotFound=Emulátor se nepodařilo najít automaticky. Vyberte jeho složku s mody podle návodu níže.
+EmuDetectHint=Překlad patří do složky s mody emulátoru, cesta musí končit takto:%n   ...\load\%1\%2      (Fritchii, Eden, Citron, Sudachi, yuzu...)%n   ...\mods\contents\%1\%2      (Ryujinx)%nSložku s mody otevřete v emulátoru: pravým tlačítkem na hru > Open Mod Data Location (Otevřít umístění dat modů). Podsložku %2 instalátor vytvoří sám.
+EmuDetectWrongDir=Cesta musí končit na:%n   \%1\%2%n%nPříklad: E:\Fritchii\user\load\%1\%2
+EmuDetectNoLoad=Složka%n   %1%nneexistuje. Opravdu je to složka s mody vašeho emulátoru?%n%nPokračovat i tak?
+EmuDetectAlso=Další nalezené: %1
+EmuRunAfter=Spustit emulátor
+
+[Code]
+var
+  EmuBestDir, EmuBestName, EmuBestExe, EmuFoundNames: String;
+  EmuBestScore: Integer;
+  EmuDone: Boolean;
+  EmuHintLabel: TNewStaticText;
+
+function EmuTail: String;
+begin
+  Result := '\{#SwitchTitleId}\{#SwitchModFolder}';
+end;
+
+function EmuNorm(S: String): String;
+begin
+  S := Trim(S);
+  if (Length(S) >= 2) and (Copy(S, 1, 1) = '"') and (Copy(S, Length(S), 1) = '"') then
+    S := Copy(S, 2, Length(S) - 2);
+  StringChangeEx(S, '/', '\', True);
+  while (Length(S) > 3) and (Copy(S, Length(S), 1) = '\') do
+    S := Copy(S, 1, Length(S) - 1);
+  Result := S;
+end;
+
+function EmuEndsWith(const S, Tail: String): Boolean;
+begin
+  Result := (Length(S) >= Length(Tail)) and
+    (CompareText(Copy(S, Length(S) - Length(Tail) + 1, Length(Tail)), Tail) = 0);
+end;
+
+{ hodnota Key= z Qt ini (qt-config.ini) }
+function EmuIniValue(const IniFile, Key: String): String;
+var
+  Lines: TArrayOfString;
+  I: Integer;
+  L: String;
+begin
+  Result := '';
+  if not FileExists(IniFile) then Exit;
+  if not LoadStringsFromFile(IniFile, Lines) then Exit;
+  for I := 0 to GetArrayLength(Lines) - 1 do
+  begin
+    L := Trim(Lines[I]);
+    if CompareText(Copy(L, 1, Length(Key) + 1), Key + '=') = 0 then
+    begin
+      Result := EmuNorm(Copy(L, Length(Key) + 2, Length(L)));
+      Exit;
+    end;
+  end;
+end;
+
+{ zapocita jeden datovy priecinok emulatora (Base = ...\user alebo %APPDATA%\yuzu) }
+procedure EmuConsiderBase(const Name, Exe, Base: String; Ryu: Boolean);
+var
+  Load, Dir: String;
+  Score: Integer;
+begin
+  if (Base = '') or not DirExists(Base) then Exit;
+  if Ryu then
+    Load := Base + '\mods\contents'
+  else
+  begin
+    Load := EmuIniValue(Base + '\config\qt-config.ini', 'load_directory');
+    if (Load = '') or not DirExists(Load) then Load := Base + '\load';
+  end;
+  Dir := Load + EmuTail;
+  Score := 1;
+  if FileExists(Base + '\cache\game_list\{#SwitchTitleId}.pv.txt') or
+     DirExists(Base + '\cache\shader\{#SwitchTitleId}') or
+     DirExists(Base + '\games\{#SwitchTitleId}') then Score := 2;
+  if DirExists(Load + '\{#SwitchTitleId}') then Score := 3;
+  if DirExists(Dir) then Score := 4;
+  Log('EmuDetect: ' + Name + ' skore ' + IntToStr(Score) + ' -> ' + Dir);
+  if (Pos(Name, EmuFoundNames) = 0) then
+  begin
+    if EmuFoundNames <> '' then EmuFoundNames := EmuFoundNames + ', ';
+    EmuFoundNames := EmuFoundNames + Name;
+  end;
+  if (Score > EmuBestScore) or ((Score = EmuBestScore) and (EmuBestExe = '') and (Exe <> '')) then
+  begin
+    EmuBestScore := Score;
+    EmuBestDir := Dir;
+    EmuBestName := Name;
+    if Exe <> '' then EmuBestExe := Exe;
+  end;
+end;
+
+{ priecinok s .exe emulatora: portable (user / portable vedla exe) alebo %APPDATA% }
+procedure EmuConsiderInstall(const Name, ExeDir, Exe: String);
+var
+  Ryu: Boolean;
+begin
+  if (ExeDir = '') or not DirExists(ExeDir) then Exit;
+  Ryu := CompareText(Name, 'Ryujinx') = 0;
+  if Ryu and DirExists(ExeDir + '\portable') then
+    EmuConsiderBase(Name, Exe, ExeDir + '\portable', True)
+  else if (not Ryu) and DirExists(ExeDir + '\user') then
+    EmuConsiderBase(Name, Exe, ExeDir + '\user', False)
+  else
+    EmuConsiderBase(Name, Exe, ExpandConstant('{userappdata}\') + LowerCase(Name), Ryu);
+end;
+
+{ nazov emulatora podla zaciatku textu (DisplayName, nazov .exe / zastupcu) }
+const
+  EmuCount = 9;
+
+function EmuKnownName(I: Integer): String;
+begin
+  case I of
+    0: Result := 'Fritchii';
+    1: Result := 'Eglantine';
+    2: Result := 'Eden';
+    3: Result := 'Citron';
+    4: Result := 'Sudachi';
+    5: Result := 'Suyu';
+    6: Result := 'Torzu';
+    7: Result := 'yuzu';
+  else
+    Result := 'Ryujinx';
+  end;
+end;
+
+function EmuMatch(const S: String): String;
+var
+  I: Integer;
+  N: String;
+begin
+  Result := '';
+  for I := 0 to EmuCount - 1 do
+  begin
+    N := EmuKnownName(I);
+    if CompareText(Copy(Trim(S), 1, Length(N)), N) = 0 then
+    begin
+      Result := N;
+      Exit;
+    end;
+  end;
+end;
+
+procedure EmuScanUninstall(RootKey: Integer);
+var
+  Keys: TArrayOfString;
+  I: Integer;
+  K, Disp, Loc, Icon, Name, Exe: String;
+begin
+  K := 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
+  if not RegGetSubkeyNames(RootKey, K, Keys) then Exit;
+  for I := 0 to GetArrayLength(Keys) - 1 do
+  begin
+    Name := '';
+    if RegQueryStringValue(RootKey, K + '\' + Keys[I], 'DisplayName', Disp) then
+      Name := EmuMatch(Disp);
+    if Name <> '' then
+    begin
+      Loc := '';
+      Icon := '';
+      RegQueryStringValue(RootKey, K + '\' + Keys[I], 'InstallLocation', Loc);
+      RegQueryStringValue(RootKey, K + '\' + Keys[I], 'DisplayIcon', Icon);
+      Icon := EmuNorm(Icon);
+      if Pos(',', Icon) > 0 then Icon := Copy(Icon, 1, Pos(',', Icon) - 1);
+      Loc := EmuNorm(Loc);
+      if Loc = '' then Loc := ExtractFileDir(Icon);
+      Exe := '';
+      if (CompareText(ExtractFileExt(Icon), '.exe') = 0) and FileExists(Icon) and
+         (Pos('unins', LowerCase(ExtractFileName(Icon))) = 0) then Exe := Icon
+      else if FileExists(Loc + '\' + LowerCase(Name) + '.exe') then Exe := Loc + '\' + LowerCase(Name) + '.exe';
+      EmuConsiderInstall(Name, Loc, Exe);
+    end;
+  end;
+end;
+
+procedure EmuScanLinks(const Folder: String; Depth: Integer);
+var
+  FindRec: TFindRec;
+  Shell, Lnk: Variant;
+  Target, Name: String;
+begin
+  if not DirExists(Folder) then Exit;
+  if FindFirst(Folder + '\*', FindRec) then
+  try
+    repeat
+      if (FindRec.Name <> '.') and (FindRec.Name <> '..') then
+      begin
+        if (FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0 then
+        begin
+          if Depth > 0 then EmuScanLinks(Folder + '\' + FindRec.Name, Depth - 1);
+        end
+        else if CompareText(ExtractFileExt(FindRec.Name), '.lnk') = 0 then
+        begin
+          Target := '';
+          try
+            Shell := CreateOleObject('WScript.Shell');
+            Lnk := Shell.CreateShortcut(Folder + '\' + FindRec.Name);
+            Target := Lnk.TargetPath;
+          except
+            Target := '';
+          end;
+          if (Target <> '') and (CompareText(ExtractFileExt(Target), '.exe') = 0) and FileExists(Target) then
+          begin
+            Name := EmuMatch(ExtractFileName(Target));
+            if Name <> '' then EmuConsiderInstall(Name, ExtractFileDir(Target), Target);
+          end;
+        end;
+      end;
+    until not FindNext(FindRec);
+  finally
+    FindClose(FindRec);
+  end;
+end;
+
+procedure EmuDetectRun;
+var
+  I: Integer;
+  Prev: String;
+begin
+  if EmuDone then Exit;
+  EmuDone := True;
+  EmuBestScore := 0;
+#ifdef AppGuid
+  Prev := '';
+  if not RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + '{' + '{#AppGuid}' + '}_is1', 'Inno Setup: App Path', Prev) then
+    RegQueryStringValue(HKLM, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\' + '{' + '{#AppGuid}' + '}_is1', 'Inno Setup: App Path', Prev);
+  Prev := EmuNorm(Prev);
+  if (Prev <> '') and EmuEndsWith(Prev, EmuTail) and DirExists(Prev) then
+  begin
+    EmuBestDir := Prev;
+    EmuBestName := 'předchozí instalace';
+    EmuBestScore := 5;
+    Log('EmuDetect: predchadzajuca instalacia -> ' + Prev);
+  end;
+#endif
+  EmuScanUninstall(HKCU);
+  EmuScanUninstall(HKLM32);
+  if IsWin64 then EmuScanUninstall(HKLM64);
+  EmuScanLinks(ExpandConstant('{userdesktop}'), 0);
+  EmuScanLinks(ExpandConstant('{commondesktop}'), 0);
+  EmuScanLinks(ExpandConstant('{userprograms}'), 1);
+  EmuScanLinks(ExpandConstant('{commonprograms}'), 1);
+  EmuScanLinks(ExpandConstant('{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'), 0);
+  { %APPDATA%\<emulator> (neportable instalacie); Fritchii ma konfig aj pod nazvom frizti }
+  for I := 0 to EmuCount - 1 do
+    EmuConsiderBase(EmuKnownName(I), '', ExpandConstant('{userappdata}\') + EmuKnownName(I), I = EmuCount - 1);
+  EmuConsiderBase('Fritchii', '', ExpandConstant('{userappdata}\frizti'), False);
+  if EmuBestDir <> '' then
+    Log('EmuDetect: vybrany ' + EmuBestName + ' -> ' + EmuBestDir)
+  else
+    Log('EmuDetect: emulator nenajdeny');
+end;
+
+function EmuDetectDir(Param: String): String;
+begin
+  EmuDetectRun;
+  if EmuBestDir <> '' then
+    Result := EmuBestDir
+  else
+    Result := ExpandConstant('{userappdata}\fritchii\load') + EmuTail;
+end;
+
+function EmuExePath(Param: String): String;
+begin
+  Result := EmuBestExe;
+end;
+
+function EmuHasExe: Boolean;
+begin
+  Result := (EmuBestExe <> '') and FileExists(EmuBestExe);
+end;
+
+<event('InitializeWizard')>
+procedure EmuDetectInitializeWizard;
+begin
+  EmuHintLabel := TNewStaticText.Create(WizardForm);
+  EmuHintLabel.Parent := WizardForm.SelectDirPage;
+  EmuHintLabel.Left := 0;
+  EmuHintLabel.Top := WizardForm.DirEdit.Top + WizardForm.DirEdit.Height + ScaleY(16);
+  EmuHintLabel.Width := WizardForm.SelectDirPage.ClientWidth;
+  EmuHintLabel.AutoSize := False;
+  EmuHintLabel.WordWrap := True;
+  EmuHintLabel.Height := ScaleY(120);
+  EmuHintLabel.Caption := FmtMessage(CustomMessage('EmuDetectHint'), ['{#SwitchTitleId}', '{#SwitchModFolder}']);
+end;
+
+<event('CurPageChanged')>
+procedure EmuDetectCurPageChanged(CurPageID: Integer);
+var
+  S: String;
+begin
+  if CurPageID = wpSelectDir then
+  begin
+    EmuDetectRun;
+    if EmuBestDir <> '' then
+    begin
+      S := FmtMessage(CustomMessage('EmuDetectFound'), [EmuBestName]);
+      if Pos(',', EmuFoundNames) > 0 then
+        S := S + #13#10 + FmtMessage(CustomMessage('EmuDetectAlso'), [EmuFoundNames]);
+      WizardForm.SelectDirBrowseLabel.Caption := S;
+    end
+    else
+      WizardForm.SelectDirBrowseLabel.Caption := CustomMessage('EmuDetectNotFound');
+  end;
+end;
+
+<event('NextButtonClick')>
+function EmuDetectNextButtonClick(CurPageID: Integer): Boolean;
+var
+  Dir, LoadDir: String;
+begin
+  Result := True;
+  if CurPageID <> wpSelectDir then Exit;
+  Dir := EmuNorm(WizardDirValue);
+  if not EmuEndsWith(Dir, EmuTail) then
+  begin
+    SuppressibleMsgBox(FmtMessage(CustomMessage('EmuDetectWrongDir'), ['{#SwitchTitleId}', '{#SwitchModFolder}']),
+      mbError, MB_OK, IDOK);
+    Result := False;
+    Exit;
+  end;
+  LoadDir := Copy(Dir, 1, Length(Dir) - Length(EmuTail));
+  if not DirExists(LoadDir) then
+    Result := SuppressibleMsgBox(FmtMessage(CustomMessage('EmuDetectNoLoad'), [LoadDir]),
+      mbConfirmation, MB_YESNO, IDYES) = IDYES;
+end;
+
+{ Koniec suboru: dalsia sekcia musi byt mimo [Code], inak by BOM dalsieho #include skoncil v Pascal kode. }
+[CustomMessages]

@@ -11,7 +11,13 @@
 ;    #define UnityPatcher                           ; import cez cz_patcher (Unity hry)
 ;    #include TemplateDir + "\include\LocalizationInstaller.iss"
 ;
-;  Volitelne: GameXboxFolder, GameVersion (inak z game_version.txt vedla .iss),
+;  Switch hra v emulatore (mod do load\<TitleID>\<ModFolder>) - namiesto Game* nastav:
+;    #define SwitchTitleId    "0400486024DEC000"
+;    #define SwitchModFolder  "OoT_CZ"
+;    (instalator najde emulator cez include\EmuDetect.iss, bezi bez admin prav
+;     a na konci ponukne "Spustit emulator")
+;
+;  Volitelne: FileSafeName (nazov .exe bez medzier), GameXboxFolder, GameVersion (inak z game_version.txt vedla .iss),
 ;  AppPublisher, AppPublisherURL, MinutkaNoLicense, MinutkaNoBackground,
 ;  GameNoRunCheckbox. Pre hry bez UnityPatcher pridaj vlastnu sekciu [Files]
 ;  za #include (DestDir: "{app}\...").
@@ -46,7 +52,9 @@
   #define GameTitle GameName
 #endif
 #define AppTitle GameName + " - čeština"
-#define FileSafeName StringChange(GameName, " ", "")
+#ifndef FileSafeName
+  #define FileSafeName StringChange(GameName, " ", "")
+#endif
 #ifdef UnityPatcher
   #define PatcherGameVersion GameVersion
 #endif
@@ -62,13 +70,21 @@ AppVerName={#AppTitle} {#AppVersion}
 #endif
 AppPublisher={#AppPublisher}
 AppPublisherURL={#AppPublisherURL}
+#ifdef SwitchTitleId
+DefaultDirName={code:EmuDetectDir}
+#else
 DefaultDirName={code:GameDetectDir}
+#endif
 AppendDefaultDirName=no
 DirExistsWarning=no
 UsePreviousAppDir=no
 DisableWelcomePage=yes
 DisableProgramGroupPage=yes
+#ifdef SwitchTitleId
+PrivilegesRequired=lowest
+#else
 PrivilegesRequired=admin
+#endif
 WizardStyle=modern dynamic
 WizardSizePercent=150
 UninstallFilesDir={app}\_CZ
@@ -81,17 +97,26 @@ SolidCompression=yes
 Name: "cz"; MessagesFile: "compiler:Languages\Czech.isl"
 
 #include TemplateDir + "\include\MinutkaPocty.iss"
-#include TemplateDir + "\include\GameDetect.iss"
+#ifdef SwitchTitleId
+  #include TemplateDir + "\include\EmuDetect.iss"
+#else
+  #include TemplateDir + "\include\GameDetect.iss"
+#endif
 #ifdef UnityPatcher
   #include TemplateDir + "\include\UnityPatcher.iss"
 #endif
 
 #ifndef GameNoRunCheckbox
+#ifdef SwitchTitleId
+[Run]
+Filename: "{code:EmuExePath}"; Description: "{cm:EmuRunAfter}"; Flags: postinstall nowait skipifsilent; Check: EmuHasExe
+#else
 [CustomMessages]
 GameRunAfter=Spustit hru
 
 [Run]
 Filename: "{app}\{#GameCheckFile}"; WorkingDir: "{app}"; Description: "{cm:GameRunAfter}"; Flags: postinstall nowait skipifsilent runasoriginaluser
+#endif
 #endif
 
 [CustomMessages]

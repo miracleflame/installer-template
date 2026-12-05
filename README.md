@@ -38,6 +38,21 @@ Zmena sa prejaví v každom ďalšom builde všetkých lokalizácií.
 licenciu, pozadie, detekciu hry, voliteľne Unity import a na konci "Spustit hru".
 Projekt nastaví len `#define` (pozri hlavičku súboru) a prípadne vlastné `[Files]`.
 
+## Switch hry v emulátore
+
+`include/EmuDetect.iss` nájde emulátor hráča (Fritchii, Eden, Citron, Sudachi, Suyu, Torzu,
+Eglantine, yuzu, Ryujinx) cez Uninstall položky v registroch, zástupcov na ploche / v Štarte /
+na paneli úloh a `%APPDATA%`. Portable inštaláciu spozná podľa priečinka `user` vedľa `.exe`,
+priečinok `load` číta z `user\config\qt-config.ini`. Prednastaví `load\<TitleID>\<Mod>`
+(Ryujinx: `mods\contents\<TitleID>\<Mod>`), na strane výberu priečinka ukáže nápovedu,
+kam preklad patrí, a cestu s iným koncom nepustí ďalej. Beží bez admin práv.
+
+```
+#define SwitchTitleId   "0400486024DEC000"
+#define SwitchModFolder "OoT_CZ"
+#include TemplateDir + "\include\LocalizationInstaller.iss"
+```
+
 ## Zapojenie do repozitára lokalizácie
 
 1. Skopíruj `example/installer/installer.iss` do `installer/installer.iss` a uprav názov, `AppId`, cieľový priečinok a `[Files]`.
