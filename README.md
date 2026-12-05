@@ -51,7 +51,7 @@ kam preklad patrí, a cestu s iným koncom nepustí ďalej. Beží bez admin pr�
 #define SwitchTitleId   "0400486024DEC000"
 #define SwitchModFolder "OoT_CZ"
 #define SwitchGameBuild   "131072"            ; volitelne: kontrola verzie hry (nazov dumpu <TitleID>_v131072...)
-#define SwitchGameVersion "1.1.1 (v131072)"
+#define SwitchGameKeywords "zelda,ocarina"     ; volitelne: slova v nazve dumpu, ak v nom nie je Title ID
 #include TemplateDir + "\include\LocalizationInstaller.iss"
 ```
 

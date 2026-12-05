@@ -35,7 +35,7 @@
   #define SwitchGameKeywords ""
 #endif
 #ifndef SwitchGameVersion
-  #define SwitchGameVersion "build " + SwitchGameBuild
+  #define SwitchGameVersion "v" + SwitchGameBuild
 #endif
 
 [CustomMessages]
