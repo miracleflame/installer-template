@@ -3,6 +3,7 @@
 # Format: Meno | text za menom
 # Po ulozeni a pushnuti sa obrazok assets/supporters.bmp pregeneruje automaticky.
 * Cuennengruedden | úplně největší díky
+MurdererDevil | děkujeme
 Pan Rumcaj | děkujeme
 DefaultCZ | děkujeme
 Petr M | děkujeme
