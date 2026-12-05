@@ -14,7 +14,8 @@
 ;  Switch hra v emulatore (mod do load\<TitleID>\<ModFolder>) - namiesto Game* nastav:
 ;    #define SwitchTitleId    "0400486024DEC000"
 ;    #define SwitchModFolder  "OoT_CZ"
-;    #define SwitchGameVersion "1.1.1"   ; volitelne - kontrola verzie hry v emulatore
+;    #define SwitchGameBuild   "131072"            ; volitelne - kontrola verzie hry v emulatore
+;    #define SwitchGameVersion "1.1.1 (v131072)"
 ;    (instalator najde emulator cez include\EmuDetect.iss, bezi bez admin prav
 ;     a na konci ponukne "Spustit emulator")
 ;
