@@ -43,7 +43,7 @@ MinutkaTitle=MINUTKA POCTY A SEBAREFLEXE
 MinutkaSubtitle=
 MinutkaWaitButton=Čti...
 MinutkaContinueButton=Pokračovat
-MinutkaText1=Poděkujme společně těm pár příčetným, co vědí, že práci na kvalitních lokalizacích je správné podpořit. Mnozí z nich přestřelili očekávanou částku několikanásobně a dokonce mi bylo řečeno, že tu lokalizaci vlastně ani nepotřebují, jen dělají správnou věc.
+MinutkaText1=Poděkujme společně těm pár příčetným, co vědí, že práci na kvalitních lokalizacích je správné podpořit. Mnozí z nich přestřelili očekávanou částku několikanásobně a dokonce mi bylo řečeno, že češtinu vlastně ani nepotřebují, jen dělají správnou věc.
 MinutkaText2=Ano, přesně tak, správnou věc.
 MinutkaText3=Každý má čas podívat se na sebe a přehodnotit své konání... co je správné a co je parazitování.%n%nPokud je někomu zatěžko během minuty naskenovat QR platbu a poděkovat částkou na jediný drink, nezbývá mu nic jiného než vydržet ten pohled na sebe v zrcadle...
 MinutkaLinkText=Přeskočit na správnou věc...
@@ -118,6 +118,18 @@ begin
   Result.AdjustHeight;
 end;
 
+{ Skryta skratka Ctrl+Alt+Shift+Z: okamzite odomkne stranu (na testovanie). }
+procedure MinutkaKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if (Key = Ord('Z')) and (ssCtrl in Shift) and (ssAlt in Shift) and (ssShift in Shift) and
+     not MinutkaUnlocked then
+  begin
+    Log('Minutka: odomknute skratkou');
+    MinutkaUnlock;
+    Key := 0;
+  end;
+end;
+
 <event('InitializeWizard')>
 procedure MinutkaInitializeWizard;
 var
@@ -125,6 +137,8 @@ var
   Img: TBitmapImage;
   Gap, Y, ImgW, ImgH, PngW, PngH, Free: Integer;
 begin
+  WizardForm.KeyPreview := True;
+  WizardForm.OnKeyDown := @MinutkaKeyDown;
   MinutkaPage := CreateCustomPage(wpWelcome,
     CustomMessage('MinutkaTitle'), CustomMessage('MinutkaSubtitle'));
   Gap := ScaleY(8);

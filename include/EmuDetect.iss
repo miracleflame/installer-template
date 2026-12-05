@@ -119,6 +119,17 @@ begin
 end;
 
 { priecinok s .exe emulatora: portable (user / portable vedla exe) alebo %APPDATA% }
+procedure EmuConsiderAppData(const Name, Folder: String; Ryu: Boolean);
+var
+  Base: String;
+begin
+  Base := ExpandConstant('{userappdata}\') + Folder;
+  if FileExists(Base + '\config\qt-config.ini') or FileExists(Base + '\Config.json') then
+    EmuConsiderBase(Name, '', Base, Ryu)
+  else if DirExists(Base) then
+    Log('EmuDetect: ' + Base + ' bez konfiguracie - preskakujem');
+end;
+
 procedure EmuConsiderInstall(const Name, ExeDir, Exe: String);
 var
   Ryu: Boolean;
@@ -130,7 +141,7 @@ begin
   else if (not Ryu) and DirExists(ExeDir + '\user') then
     EmuConsiderBase(Name, Exe, ExeDir + '\user', False)
   else
-    EmuConsiderBase(Name, Exe, ExpandConstant('{userappdata}\') + LowerCase(Name), Ryu);
+    EmuConsiderAppData(Name, LowerCase(Name), Ryu);
 end;
 
 { nazov emulatora podla zaciatku textu (DisplayName, nazov .exe / zastupcu) }
@@ -170,33 +181,61 @@ begin
   end;
 end;
 
+{ hlada .exe znameho emulatora priamo v priecinku (nezavisle od nazvu v registroch / zastupcu) }
+function EmuExeInDir(const Dir: String; var Name, Exe: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if (Dir = '') or not DirExists(Dir) then Exit;
+  for I := 0 to EmuCount - 1 do
+    if FileExists(AddBackslash(Dir) + LowerCase(EmuKnownName(I)) + '.exe') then
+    begin
+      Name := EmuKnownName(I);
+      Exe := AddBackslash(Dir) + LowerCase(EmuKnownName(I)) + '.exe';
+      Result := True;
+      Exit;
+    end;
+end;
+
 procedure EmuScanUninstall(RootKey: Integer);
 var
   Keys: TArrayOfString;
   I: Integer;
-  K, Disp, Loc, Icon, Name, Exe: String;
+  K, Disp, Loc, Icon, Unins, Name, Exe: String;
 begin
   K := 'Software\Microsoft\Windows\CurrentVersion\Uninstall';
   if not RegGetSubkeyNames(RootKey, K, Keys) then Exit;
   for I := 0 to GetArrayLength(Keys) - 1 do
   begin
+    Disp := '';
+    Loc := '';
+    Icon := '';
+    Unins := '';
+    RegQueryStringValue(RootKey, K + '\' + Keys[I], 'DisplayName', Disp);
+    RegQueryStringValue(RootKey, K + '\' + Keys[I], 'InstallLocation', Loc);
+    RegQueryStringValue(RootKey, K + '\' + Keys[I], 'DisplayIcon', Icon);
+    RegQueryStringValue(RootKey, K + '\' + Keys[I], 'UninstallString', Unins);
+    Icon := EmuNorm(Icon);
+    if Pos(',', Icon) > 0 then Icon := Copy(Icon, 1, Pos(',', Icon) - 1);
+    Unins := RemoveQuotes(Trim(Unins));
+    if Pos('.exe', LowerCase(Unins)) > 0 then Unins := Copy(Unins, 1, Pos('.exe', LowerCase(Unins)) + 3);
+    Loc := EmuNorm(Loc);
+    if Loc = '' then Loc := ExtractFileDir(Icon);
+    if Loc = '' then Loc := ExtractFileDir(Unins);
     Name := '';
-    if RegQueryStringValue(RootKey, K + '\' + Keys[I], 'DisplayName', Disp) then
+    Exe := '';
+    { 1. v priecinku je .exe emulatora (napr. Fritchii nainstalovany pod nazvom hry) }
+    if not EmuExeInDir(Loc, Name, Exe) then
+    begin
+      { 2. nazov v registroch zacina nazvom emulatora }
       Name := EmuMatch(Disp);
+      if (Name <> '') and (CompareText(ExtractFileExt(Icon), '.exe') = 0) and FileExists(Icon) and
+         (Pos('unins', LowerCase(ExtractFileName(Icon))) = 0) then Exe := Icon;
+    end;
     if Name <> '' then
     begin
-      Loc := '';
-      Icon := '';
-      RegQueryStringValue(RootKey, K + '\' + Keys[I], 'InstallLocation', Loc);
-      RegQueryStringValue(RootKey, K + '\' + Keys[I], 'DisplayIcon', Icon);
-      Icon := EmuNorm(Icon);
-      if Pos(',', Icon) > 0 then Icon := Copy(Icon, 1, Pos(',', Icon) - 1);
-      Loc := EmuNorm(Loc);
-      if Loc = '' then Loc := ExtractFileDir(Icon);
-      Exe := '';
-      if (CompareText(ExtractFileExt(Icon), '.exe') = 0) and FileExists(Icon) and
-         (Pos('unins', LowerCase(ExtractFileName(Icon))) = 0) then Exe := Icon
-      else if FileExists(Loc + '\' + LowerCase(Name) + '.exe') then Exe := Loc + '\' + LowerCase(Name) + '.exe';
+      Log('EmuDetect: Uninstall "' + Disp + '" -> ' + Loc);
       EmuConsiderInstall(Name, Loc, Exe);
     end;
   end;
@@ -206,7 +245,7 @@ procedure EmuScanLinks(const Folder: String; Depth: Integer);
 var
   FindRec: TFindRec;
   Shell, Lnk: Variant;
-  Target, Name: String;
+  Target, Name, Exe: String;
 begin
   if not DirExists(Folder) then Exit;
   if FindFirst(Folder + '\*', FindRec) then
@@ -230,8 +269,15 @@ begin
           end;
           if (Target <> '') and (CompareText(ExtractFileExt(Target), '.exe') = 0) and FileExists(Target) then
           begin
-            Name := EmuMatch(ExtractFileName(Target));
-            if Name <> '' then EmuConsiderInstall(Name, ExtractFileDir(Target), Target);
+            Name := '';
+            Exe := '';
+            if EmuExeInDir(ExtractFileDir(Target), Name, Exe) then
+              EmuConsiderInstall(Name, ExtractFileDir(Target), Exe)
+            else
+            begin
+              Name := EmuMatch(ExtractFileName(Target));
+              if Name <> '' then EmuConsiderInstall(Name, ExtractFileDir(Target), Target);
+            end;
           end;
         end;
       end;
@@ -270,10 +316,11 @@ begin
   EmuScanLinks(ExpandConstant('{userprograms}'), 1);
   EmuScanLinks(ExpandConstant('{commonprograms}'), 1);
   EmuScanLinks(ExpandConstant('{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'), 0);
-  { %APPDATA%\<emulator> (neportable instalacie); Fritchii ma konfig aj pod nazvom frizti }
+  { %APPDATA%\<emulator> - len neportable instalacie, ktore tam naozaj maju konfiguraciu
+    (portable emulator si tam moze nechat prazdny alebo cudzi priecinok) }
   for I := 0 to EmuCount - 1 do
-    EmuConsiderBase(EmuKnownName(I), '', ExpandConstant('{userappdata}\') + EmuKnownName(I), I = EmuCount - 1);
-  EmuConsiderBase('Fritchii', '', ExpandConstant('{userappdata}\frizti'), False);
+    EmuConsiderAppData(EmuKnownName(I), EmuKnownName(I), I = EmuCount - 1);
+  EmuConsiderAppData('Fritchii', 'frizti', False);
   if EmuBestDir <> '' then
     Log('EmuDetect: vybrany ' + EmuBestName + ' -> ' + EmuBestDir)
   else
@@ -286,7 +333,7 @@ begin
   if EmuBestDir <> '' then
     Result := EmuBestDir
   else
-    Result := ExpandConstant('{userappdata}\fritchii\load') + EmuTail;
+    Result := ExpandConstant('{sd}\Emulator\user\load') + EmuTail;
 end;
 
 function EmuExePath(Param: String): String;

@@ -41,7 +41,7 @@ Projekt nastaví len `#define` (pozri hlavičku súboru) a prípadne vlastné `[
 ## Switch hry v emulátore
 
 `include/EmuDetect.iss` nájde emulátor hráča (Fritchii, Eden, Citron, Sudachi, Suyu, Torzu,
-Eglantine, yuzu, Ryujinx) cez Uninstall položky v registroch, zástupcov na ploche / v Štarte /
+Eglantine, yuzu, Ryujinx) podľa jeho `.exe` v priečinkoch z Uninstall položiek v registroch, zástupcov na ploche / v Štarte /
 na paneli úloh a `%APPDATA%`. Portable inštaláciu spozná podľa priečinka `user` vedľa `.exe`,
 priečinok `load` číta z `user\config\qt-config.ini`. Prednastaví `load\<TitleID>\<Mod>`
 (Ryujinx: `mods\contents\<TitleID>\<Mod>`), na strane výberu priečinka ukáže nápovedu,
@@ -87,4 +87,5 @@ Hotový príklad: repozitár ReplacedCZ.
 - Potrebný je Inno Setup 6.5.2 alebo novší (workflow ho na runneri sám aktualizuje).
 - Zdieľaný workflow vie pred kompiláciou spustiť vlastný krok (`python-version`, `prebuild`), napr. build patchera.
 - Dĺžka zámku: v projektovom `.iss` pred `#include` daj `#define MinutkaSeconds 60`.
+- Skrytá skratka **Ctrl+Alt+Shift+Z** zámok okamžite odomkne (na testovanie).
 - Písmo Poppins je pod licenciou SIL OFL 1.1 (`assets/fonts/OFL.txt`).
