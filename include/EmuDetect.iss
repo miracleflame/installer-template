@@ -8,8 +8,10 @@
 ;    #define SwitchModFolder  "OoT_CZ"             ; nazov priecinka modu
 ;    #define SwitchGameBuild   "131072"            ; (volitelne) interna verzia hry (update v131072), pre ktoru je preklad
 ;    #define SwitchGameVersion "1.1.1 (v131072)"   ; jej zobrazovany nazov
-;  Verzia sa overi podla nazvov dumpov "<TitleID>_v<cislo>..." v priecinkoch hier emulatora
-;  (qt-config.ini Paths\gamedirs) a v priecinku games vedla emulatora.
+;    #define SwitchGameKeywords "zelda,ocarina"    ; (volitelne) slova v nazve dumpu, ak v nom nie je Title ID
+;  Verzia sa overi podla dumpov hry v priecinkoch hier emulatora (qt-config.ini Paths\gamedirs)
+;  a v priecinku games vedla emulatora: cislo buildu v nazve (napr. ..._v131072.nup)
+;  alebo podpriecinok updates\<build>.
 ;  LocalizationInstaller.iss potom namiesto GameDetect pouzije tento subor.
 ;
 ;  Kde hlada (vyhrava kandidat s najvyssim skore):
@@ -29,8 +31,11 @@
 #ifndef SwitchGameBuild
   #define SwitchGameBuild ""
 #endif
+#ifndef SwitchGameKeywords
+  #define SwitchGameKeywords ""
+#endif
 #ifndef SwitchGameVersion
-  #define SwitchGameVersion "v" + SwitchGameBuild
+  #define SwitchGameVersion "build " + SwitchGameBuild
 #endif
 
 [CustomMessages]
@@ -396,13 +401,59 @@ begin
   end;
 end;
 
-{ interne cisla verzii (v131072) z nazvov dumpov hry "<TitleID>_v<cislo>..." v priecinku Dir
-  a v jeho podpriecinkoch (1 uroven) }
+{ z nazvu vyberie cisla, ktore vyzeraju ako interna verzia Switch hry (nasobok 65536) }
+procedure EmuAddBuilds(const N: String; var Found: String);
+var
+  I, J, V: Integer;
+  R: String;
+begin
+  I := 1;
+  while I <= Length(N) do
+  begin
+    if EmuIsDigit(Copy(N, I, 1)) then
+    begin
+      J := I;
+      while (J <= Length(N)) and EmuIsDigit(Copy(N, J, 1)) do J := J + 1;
+      R := Copy(N, I, J - I);
+      if (Length(R) >= 5) and (Length(R) <= 9) then
+      begin
+        V := StrToIntDef(R, 0);
+        if (V > 0) and (V mod 65536 = 0) and (Pos(',v' + R + ',', ',' + Found + ',') = 0) then
+        begin
+          if Found <> '' then Found := Found + ',';
+          Found := Found + 'v' + R;
+        end;
+      end;
+      I := J;
+    end
+    else
+      I := I + 1;
+  end;
+end;
+
+{ patri nazov suboru / priecinka k tejto hre? (Title ID alebo kluc. slovo zo SwitchGameKeywords) }
+function EmuNameIsGame(const N: String): Boolean;
+var
+  K, W: String;
+  P: Integer;
+begin
+  Result := Pos(LowerCase('{#SwitchTitleId}'), LowerCase(N)) > 0;
+  K := LowerCase('{#SwitchGameKeywords}') + ',';
+  while (not Result) and (K <> '') do
+  begin
+    P := Pos(',', K);
+    W := Trim(Copy(K, 1, P - 1));
+    Delete(K, 1, P);
+    if (W <> '') and (Pos(W, LowerCase(N)) > 0) then Result := True;
+  end;
+end;
+
+{ verzie z dumpov hry v priecinku Dir (do hlbky Depth): cislo v nazve dumpu
+  (0400486024dec000_v131072.nup, "Zelda OoT 131072.nsp"...) a podpriecinky updates\<cislo> }
 procedure EmuScanDumps(const Dir: String; Depth: Integer; var Found: String);
 var
-  FindRec: TFindRec;
-  N, V: String;
-  I: Integer;
+  FindRec, UpdRec: TFindRec;
+  N, Before: String;
 begin
   if (Dir = '') or not DirExists(Dir) then Exit;
   if FindFirst(AddBackslash(Dir) + '*', FindRec) then
@@ -411,23 +462,22 @@ begin
       N := FindRec.Name;
       if (N <> '.') and (N <> '..') then
       begin
-        if (CompareText(Copy(N, 1, Length('{#SwitchTitleId}') + 2), '{#SwitchTitleId}_v') = 0) then
+        Before := Found;
+        if EmuNameIsGame(N) then
         begin
-          I := Length('{#SwitchTitleId}') + 3;
-          V := '';
-          while (I <= Length(N)) and EmuIsDigit(Copy(N, I, 1)) do
-          begin
-            V := V + Copy(N, I, 1);
-            I := I + 1;
+          EmuAddBuilds(N, Found);
+          if ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) and
+             FindFirst(AddBackslash(Dir) + N + '\updates\*', UpdRec) then
+          try
+            repeat
+              if (UpdRec.Name <> '.') and (UpdRec.Name <> '..') then EmuAddBuilds(UpdRec.Name, Found);
+            until not FindNext(UpdRec);
+          finally
+            FindClose(UpdRec);
           end;
-          if (V <> '') and (Pos(',v' + V + ',', ',' + Found + ',') = 0) then
-          begin
-            if Found <> '' then Found := Found + ',';
-            Found := Found + 'v' + V;
-            Log('EmuDetect: dump hry ' + AddBackslash(Dir) + N);
-          end;
-        end
-        else if (Depth > 0) and ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) then
+          if Found <> Before then Log('EmuDetect: dump hry ' + AddBackslash(Dir) + N + ' -> ' + Found);
+        end;
+        if (Depth > 0) and ((FindRec.Attributes and FILE_ATTRIBUTE_DIRECTORY) <> 0) then
           EmuScanDumps(AddBackslash(Dir) + N, Depth - 1, Found);
       end;
     until not FindNext(FindRec);
@@ -449,7 +499,7 @@ begin
   Base := ExtractFileDir(LoadDir);
   if not FileExists(Base + '\config\qt-config.ini') then Base := EmuBestBase;
   if Base = '' then Exit;
-  EmuScanDumps(ExtractFileDir(Base) + '\games', 1, Result);
+  EmuScanDumps(ExtractFileDir(Base) + '\games', 2, Result);
   if LoadStringsFromFile(Base + '\config\qt-config.ini', Lines) then
     for I := 0 to GetArrayLength(Lines) - 1 do
     begin
@@ -457,7 +507,7 @@ begin
       if (Pos('gamedirs\', LowerCase(L)) > 0) and (Pos('\path=', LowerCase(L)) > 0) then
       begin
         P := EmuNorm(Copy(L, Pos('=', L) + 1, Length(L)));
-        EmuScanDumps(P, 1, Result);
+        EmuScanDumps(P, 2, Result);
       end;
     end;
   Log('EmuDetect: verzie hry v ' + Base + ' -> "' + Result + '"');
