@@ -6,6 +6,8 @@
 ;  V projektovom .iss PRED #include LocalizationInstaller.iss zadefinuj:
 ;    #define SwitchTitleId    "0400486024DEC000"   ; Title ID hry
 ;    #define SwitchModFolder  "OoT_CZ"             ; nazov priecinka modu
+;    #define SwitchGameVersion "1.1.1"             ; (volitelne) verzia hry, pre ktoru je preklad;
+;                                                   overi sa z cache emulatora (cache\game_list\<TitleID>.pv.txt)
 ;  LocalizationInstaller.iss potom namiesto GameDetect pouzije tento subor.
 ;
 ;  Kde hlada (vyhrava kandidat s najvyssim skore):
@@ -22,6 +24,9 @@
 #ifndef SwitchModFolder
   #define SwitchModFolder "CZ"
 #endif
+#ifndef SwitchGameVersion
+  #define SwitchGameVersion ""
+#endif
 
 [CustomMessages]
 EmuDetectFound=Nalezen emulátor %1. Překlad se nainstaluje do jeho složky s mody - doporučujeme ponechat.
@@ -33,10 +38,15 @@ EmuDetectAlso=Další nalezené: %1
 EmuDetectPrev=Nalezena předchozí instalace překladu (%1) - doporučujeme ponechat.
 EmuDetectPrevUnknown=emulátor neurčen
 EmuRunAfter=Spustit emulátor
+EmuVerInfo=Překlad je určen pro verzi hry %1.
+EmuVerOk=Překlad je určen pro verzi hry %1 - v emulátoru je hra ve stejné verzi.
+EmuVerFound=Překlad je určen pro verzi hry %1, ale v emulátoru je hra ve verzi %2!
+EmuVerUnknown=Překlad je určen pro verzi hry %1. Verzi hry ověřte v emulátoru ve sloupci Add-ons (Update ...), na jiné verzi nemusí překlad fungovat.
+EmuVerMismatch=POZOR - NESOUHLASÍ VERZE HRY!%n%nV emulátoru je hra ve verzi %1, ale tento překlad je pro verzi %2.%n%nNa jiné verzi nemusí překlad fungovat a hra může i spadnout. Stáhněte si překlad pro svou verzi hry, nebo použijte hru ve verzi %2.%n%nPřesto pokračovat?
 
 [Code]
 var
-  EmuBestDir, EmuBestName, EmuBestExe, EmuFoundNames, EmuPrevName: String;
+  EmuBestDir, EmuBestName, EmuBestExe, EmuFoundNames, EmuPrevName, EmuBestBase: String;
   EmuIsPrev: Boolean;
   EmuBestScore: Integer;
   EmuDone: Boolean;
@@ -103,6 +113,7 @@ begin
   if EmuIsPrev and (CompareText(Dir, EmuBestDir) = 0) then
   begin
     EmuPrevName := Name;
+    EmuBestBase := Base;
     if Exe <> '' then EmuBestExe := Exe;
   end;
   Score := 1;
@@ -121,6 +132,7 @@ begin
   begin
     EmuBestScore := Score;
     EmuBestDir := Dir;
+    EmuBestBase := Base;
     EmuBestName := Name;
     if Exe <> '' then EmuBestExe := Exe;
   end;
@@ -335,6 +347,82 @@ begin
     Log('EmuDetect: emulator nenajdeny');
 end;
 
+function EmuReplaceAll(S: String; const A, B: String): String;
+begin
+  StringChangeEx(S, A, B, True);
+  Result := S;
+end;
+
+function EmuIsDigit(C: String): Boolean;
+begin
+  Result := (C >= '0') and (C <= '9');
+end;
+
+{ vsetky retazce tvaru 1.2.3 z textu oddelene ciarkou }
+function EmuVersionsInText(const T: String): String;
+var
+  I, J, Dots: Integer;
+  V: String;
+begin
+  Result := '';
+  I := 1;
+  while I <= Length(T) do
+  begin
+    if EmuIsDigit(Copy(T, I, 1)) and ((I = 1) or not EmuIsDigit(Copy(T, I - 1, 1))) then
+    begin
+      J := I;
+      Dots := 0;
+      while (J <= Length(T)) and (EmuIsDigit(Copy(T, J, 1)) or
+            ((Copy(T, J, 1) = '.') and (J < Length(T)) and EmuIsDigit(Copy(T, J + 1, 1)))) do
+      begin
+        if Copy(T, J, 1) = '.' then Dots := Dots + 1;
+        J := J + 1;
+      end;
+      V := Copy(T, I, J - I);
+      if (Dots >= 2) and (Pos(',' + V + ',', ',' + Result + ',') = 0) then
+      begin
+        if Result <> '' then Result := Result + ', ';
+        Result := Result + V;
+      end;
+      I := J;
+    end
+    else
+      I := I + 1;
+  end;
+end;
+
+{ verzia hry z cache emulatora; Dir = cielovy priecinok modu. '' = nezistene }
+function EmuGameVersion(const Dir: String): String;
+var
+  Base, LoadDir: String;
+  Content: AnsiString;
+begin
+  Result := '';
+  LoadDir := Copy(Dir, 1, Length(Dir) - Length(EmuTail));
+  Base := ExtractFileDir(LoadDir);
+  if not FileExists(Base + '\cache\game_list\{#SwitchTitleId}.pv.txt') then Base := EmuBestBase;
+  if (Base <> '') and LoadStringFromFile(Base + '\cache\game_list\{#SwitchTitleId}.pv.txt', Content) then
+  begin
+    Result := EmuVersionsInText(String(Content));
+    Log('EmuDetect: verzia hry z ' + Base + '\cache\game_list -> "' + Result + '"');
+  end;
+end;
+
+function EmuVersionText(const Dir: String): String;
+var
+  V: String;
+begin
+  Result := '';
+  if '{#SwitchGameVersion}' = '' then Exit;
+  V := EmuGameVersion(Dir);
+  if V = '' then
+    Result := FmtMessage(CustomMessage('EmuVerUnknown'), ['{#SwitchGameVersion}'])
+  else if Pos(',{#SwitchGameVersion},', ',' + EmuReplaceAll(V, ' ', '') + ',') > 0 then
+    Result := FmtMessage(CustomMessage('EmuVerOk'), ['{#SwitchGameVersion}'])
+  else
+    Result := FmtMessage(CustomMessage('EmuVerFound'), ['{#SwitchGameVersion}', V]);
+end;
+
 function EmuDetectDir(Param: String): String;
 begin
   EmuDetectRun;
@@ -364,7 +452,7 @@ begin
   EmuHintLabel.Width := WizardForm.SelectDirPage.ClientWidth;
   EmuHintLabel.AutoSize := False;
   EmuHintLabel.WordWrap := True;
-  EmuHintLabel.Height := ScaleY(120);
+  EmuHintLabel.Height := ScaleY(150);
   EmuHintLabel.Caption := FmtMessage(CustomMessage('EmuDetectHint'), ['{#SwitchTitleId}', '{#SwitchModFolder}']);
 end;
 
@@ -393,13 +481,17 @@ begin
     end
     else
       WizardForm.SelectDirBrowseLabel.Caption := CustomMessage('EmuDetectNotFound');
+    S := EmuVersionText(EmuNorm(WizardDirValue));
+    if S <> '' then
+      EmuHintLabel.Caption := S + #13#10#13#10 +
+        FmtMessage(CustomMessage('EmuDetectHint'), ['{#SwitchTitleId}', '{#SwitchModFolder}']);
   end;
 end;
 
 <event('NextButtonClick')>
 function EmuDetectNextButtonClick(CurPageID: Integer): Boolean;
 var
-  Dir, LoadDir: String;
+  Dir, LoadDir, V: String;
 begin
   Result := True;
   if CurPageID <> wpSelectDir then Exit;
@@ -415,6 +507,13 @@ begin
   if not DirExists(LoadDir) then
     Result := SuppressibleMsgBox(FmtMessage(CustomMessage('EmuDetectNoLoad'), [LoadDir]),
       mbConfirmation, MB_YESNO, IDYES) = IDYES;
+  if Result and ('{#SwitchGameVersion}' <> '') then
+  begin
+    V := EmuGameVersion(Dir);
+    if (V <> '') and (Pos(',{#SwitchGameVersion},', ',' + EmuReplaceAll(V, ' ', '') + ',') = 0) then
+      Result := SuppressibleMsgBox(FmtMessage(CustomMessage('EmuVerMismatch'), [V, '{#SwitchGameVersion}']),
+        mbCriticalError, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES;
+  end;
 end;
 
 { Koniec suboru: dalsia sekcia musi byt mimo [Code], inak by BOM dalsieho #include skoncil v Pascal kode. }

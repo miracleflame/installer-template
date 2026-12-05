@@ -50,6 +50,7 @@ kam preklad patrí, a cestu s iným koncom nepustí ďalej. Beží bez admin pr�
 ```
 #define SwitchTitleId   "0400486024DEC000"
 #define SwitchModFolder "OoT_CZ"
+#define SwitchGameVersion "1.1.1"   ; volitelne: kontrola verzie hry z cache emulatora
 #include TemplateDir + "\include\LocalizationInstaller.iss"
 ```
 
