@@ -26,15 +26,18 @@
 [CustomMessages]
 EmuDetectFound=Nalezen emulátor %1. Překlad se nainstaluje do jeho složky s mody - doporučujeme ponechat.
 EmuDetectNotFound=Emulátor se nepodařilo najít automaticky. Vyberte jeho složku s mody podle návodu níže.
-EmuDetectHint=Překlad patří do složky s mody emulátoru, cesta musí končit takto:%n   ...\load\%1\%2      (Fritchii, Eden, Citron, Sudachi, yuzu...)%n   ...\mods\contents\%1\%2      (Ryujinx)%nSložku s mody otevřete v emulátoru: pravým tlačítkem na hru > Open Mod Data Location (Otevřít umístění dat modů). Podsložku %2 instalátor vytvoří sám.
+EmuDetectHint=Překlad patří do složky s mody emulátoru, cesta musí končit takto:%n   ...\load\%1\%2      (Fritchii, Eglantine, Eden, Citron, Sudachi, yuzu...)%n   ...\mods\contents\%1\%2      (Ryujinx)%nSložku s mody otevřete v emulátoru: pravým tlačítkem na hru > Open Mod Data Location (Otevřít umístění dat modů). Podsložku %2 instalátor vytvoří sám.
 EmuDetectWrongDir=Cesta musí končit na:%n   \%1\%2%n%nPříklad: E:\Fritchii\user\load\%1\%2
 EmuDetectNoLoad=Složka%n   %1%nneexistuje. Opravdu je to složka s mody vašeho emulátoru?%n%nPokračovat i tak?
 EmuDetectAlso=Další nalezené: %1
+EmuDetectPrev=Nalezena předchozí instalace překladu (%1) - doporučujeme ponechat.
+EmuDetectPrevUnknown=emulátor neurčen
 EmuRunAfter=Spustit emulátor
 
 [Code]
 var
-  EmuBestDir, EmuBestName, EmuBestExe, EmuFoundNames: String;
+  EmuBestDir, EmuBestName, EmuBestExe, EmuFoundNames, EmuPrevName: String;
+  EmuIsPrev: Boolean;
   EmuBestScore: Integer;
   EmuDone: Boolean;
   EmuHintLabel: TNewStaticText;
@@ -97,6 +100,11 @@ begin
     if (Load = '') or not DirExists(Load) then Load := Base + '\load';
   end;
   Dir := Load + EmuTail;
+  if EmuIsPrev and (CompareText(Dir, EmuBestDir) = 0) then
+  begin
+    EmuPrevName := Name;
+    if Exe <> '' then EmuBestExe := Exe;
+  end;
   Score := 1;
   if FileExists(Base + '\cache\game_list\{#SwitchTitleId}.pv.txt') or
      DirExists(Base + '\cache\shader\{#SwitchTitleId}') or
@@ -303,7 +311,7 @@ begin
   if (Prev <> '') and EmuEndsWith(Prev, EmuTail) and DirExists(Prev) then
   begin
     EmuBestDir := Prev;
-    EmuBestName := 'předchozí instalace';
+    EmuIsPrev := True;
     EmuBestScore := 5;
     Log('EmuDetect: predchadzajuca instalacia -> ' + Prev);
   end;
@@ -368,7 +376,15 @@ begin
   if CurPageID = wpSelectDir then
   begin
     EmuDetectRun;
-    if EmuBestDir <> '' then
+    if EmuIsPrev then
+    begin
+      if EmuPrevName = '' then EmuPrevName := CustomMessage('EmuDetectPrevUnknown');
+      S := FmtMessage(CustomMessage('EmuDetectPrev'), [EmuPrevName]);
+      if EmuFoundNames <> '' then
+        S := S + #13#10 + FmtMessage(CustomMessage('EmuDetectAlso'), [EmuFoundNames]);
+      WizardForm.SelectDirBrowseLabel.Caption := S;
+    end
+    else if EmuBestDir <> '' then
     begin
       S := FmtMessage(CustomMessage('EmuDetectFound'), [EmuBestName]);
       if Pos(',', EmuFoundNames) > 0 then
